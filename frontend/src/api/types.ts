@@ -25,10 +25,12 @@ export interface Dictionaries {
 
 export interface Deck {
   id: number | null;
-  original_name: string;
+  file_name: string;
   size: number;
   status: string;
   uploaded_at: string;
+  processing_status?: string; 
+  keep_original?: boolean;
 }
 
 export interface Profile {

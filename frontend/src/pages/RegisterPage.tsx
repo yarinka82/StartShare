@@ -1,8 +1,8 @@
-import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
 import RocketLaunchOutlinedIcon from "@mui/icons-material/RocketLaunchOutlined";
+import BusinessCenterOutlinedIcon from "@mui/icons-material/BusinessCenterOutlined";
 import {
-  Alert, Button, Checkbox, CircularProgress, FormControl, FormControlLabel, FormHelperText, FormLabel,
-  Link, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, ButtonBase, Checkbox, CircularProgress, FormControl, FormControlLabel, FormHelperText,
+  Link, Stack, TextField, Typography,
 } from "@mui/material";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -31,6 +31,30 @@ function LegalLink({ doc, onOpen, children }: { doc: LegalDoc; onOpen: (d: Legal
     </Link>
   );
 }
+
+function RoleCard({ selected, icon, title, desc, onClick }: {
+  selected: boolean; icon: ReactNode; title: string; desc: string; onClick: () => void;
+}) {
+  return (
+    <ButtonBase
+      role="radio" aria-checked={selected} onClick={onClick} focusRipple
+      sx={{
+        flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
+        textAlign: "left", gap: 0.5, p: 1.5, borderRadius: 3,
+        border: "1px solid", borderColor: selected ? "primary.main" : "divider",
+        boxShadow: selected ? (th) => `0 0 0 1px ${th.palette.primary.main}` : "none",
+        bgcolor: "background.paper", transition: "border-color .15s, box-shadow .15s",
+      }}
+    >
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Box sx={{ color: "primary.main", display: "flex" }}>{icon}</Box>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{title}</Typography>
+    </Stack>
+    <Typography variant="caption" color="text.secondary">{desc}</Typography>
+  </ButtonBase>
+  );
+}
+
 
 export default function RegisterPage() {
   const { t } = useTranslation();
@@ -92,25 +116,26 @@ export default function RegisterPage() {
 
   return (
     <FormCard title={t("register.title")}>
+      <Typography color="text.secondary" sx={{ mb: 1.5 }}>{t("register.tagline")}</Typography>
       <form onSubmit={submit} noValidate>
-        <Stack spacing={2}>
+        <Stack spacing={1.5}>
           {err?.detail && <Alert severity="error">{errorText(t, err.detail)}</Alert>}
 
-          <FormControl error={!!fieldError("role")} fullWidth>
-            <FormLabel id="role-label" sx={{ mb: 1 }}>{t("register.iAm")}</FormLabel>
-            <ToggleButtonGroup
-              exclusive fullWidth color="primary" value={role} aria-labelledby="role-label"
-              onChange={(_, v: string | null) => { if (v) setRole(v); }}
-            >
-              <ToggleButton value="startup" sx={{ textTransform: "none", py: 1.2, gap: 1 }}>
-                <RocketLaunchOutlinedIcon fontSize="small" /> {t("roles.startup")}
-              </ToggleButton>
-              <ToggleButton value="investor" sx={{ textTransform: "none", py: 1.2, gap: 1 }}>
-                <AccountBalanceOutlinedIcon fontSize="small" /> {t("roles.investor")}
-              </ToggleButton>
-            </ToggleButtonGroup>
-            {fieldError("role") && <FormHelperText>{fieldError("role")}</FormHelperText>}
-          </FormControl>
+        <FormControl error={!!fieldError("role")} fullWidth>
+          <Stack direction="row" spacing={2} role="radiogroup" aria-label={t("register.iAm")}>
+            <RoleCard
+              selected={role === "startup"} onClick={() => setRole("startup")}
+              icon={<RocketLaunchOutlinedIcon />}
+              title={t("register.roleStartup")} desc={t("register.roleStartupDesc")}
+            />
+            <RoleCard
+              selected={role === "investor"} onClick={() => setRole("investor")}
+              icon={<BusinessCenterOutlinedIcon />}
+              title={t("register.roleInvestor")} desc={t("register.roleInvestorDesc")}
+            />
+          </Stack>
+          {fieldError("role") && <FormHelperText>{fieldError("role")}</FormHelperText>}
+        </FormControl>
 
           <TextField
             label={t("common.email")} name="email" type="email" autoComplete="email" required
@@ -155,6 +180,11 @@ export default function RegisterPage() {
           <Button component={RouterLink} to="/login" sx={{ textTransform: "none" }}>
             {t("register.haveAccount")}
           </Button>
+          <Typography variant="body2" color="text.secondary" align="center">
+            {t("register.perks")}
+          </Typography>
+
+
         </Stack>
       </form>
       <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} />

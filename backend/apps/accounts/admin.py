@@ -135,7 +135,6 @@ class PitchDeckAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "startup_profile",
-        "original_name",
         "file_size_kb",
         "page_count",
         "processing_state",
@@ -153,7 +152,6 @@ class PitchDeckAdmin(admin.ModelAdmin):
         "deletion_reason",
     )
     search_fields = (
-        "original_name",
         "startup_profile__public_id",
         "startup_profile__user__email",
     )

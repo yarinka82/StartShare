@@ -7,7 +7,7 @@ from apps.startups.models import StartupProfile
 
 from common.utils import deck_upload_path, get_private_storage
 
-
+DECK_DOWNLOAD_NAME = "deck.pdf"
 # ==========================================
 # 1. PITCH DECK (МЕТАДАННЫЕ И ОБРАБОТКА ИИ)
 # ==========================================
@@ -55,7 +55,6 @@ class PitchDeck(models.Model):
         blank=True,
     )
     storage_key = models.CharField(max_length=500, null=True, blank=True)
-    original_name = models.CharField(max_length=255, default="deck.pdf")
     mime_type = models.CharField(max_length=100, default="application/pdf", db_default="application/pdf")
     file_size_bytes = models.BigIntegerField()
     page_count = models.IntegerField(null=True, blank=True)

@@ -100,7 +100,7 @@ export default function DeckUpload({ deck, onChanged, locked = false, maxMb }: P
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
             <PictureAsPdfIcon color="error" fontSize="large" />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Typography noWrap sx={{ fontWeight: 600 }}>{deck.original_name}</Typography>
+              <Typography noWrap sx={{ fontWeight: 600 }}>{deck.file_name}</Typography>
               <Typography variant="body2" color="text.secondary">
                 {formatSize(deck.size)} ·{" "}
                 {t("deck.uploaded", { date: new Date(deck.uploaded_at).toLocaleDateString(i18n.resolvedLanguage) })}

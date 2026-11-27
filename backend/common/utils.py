@@ -16,4 +16,4 @@ def get_private_storage():
 
 
 def deck_upload_path(instance, filename):
-    return f"decks/{uuid.uuid4().hex}.pdf"  # random name; original name stored in DB
+    return f"decks/{uuid.uuid4().hex}.pdf"  # random name
