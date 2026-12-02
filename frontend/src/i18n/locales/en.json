@@ -452,7 +452,8 @@
     "sendInterestBtn": "Send Intro Request",
     "declineTitle": "Why doesn't this startup fit?",
     "declineHint": "Your feedback helps optimize future weekly digests.",
-    "reasonLabel": "Reason",
+    "reasonLabel": "Reason (optional)",
+    "pleaseChoose": "Please choose",
     "declineBtn": "Decline Profile"
   },
   "dsa": {

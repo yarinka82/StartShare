@@ -20,6 +20,7 @@ export interface Dictionaries {
   business_models: Option[];
   countries: Option[];
   investor_types: Option[];
+  decline_reasons: { code: string; name: string }[];
   growth_periods: Option[];
 }
 

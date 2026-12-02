@@ -429,6 +429,8 @@
       "metrics": "Kennzahlen / Traktion unzureichend",
       "other": "Sonstiges"
     },
+    "reasonLabel": "Ablehnungsgrund (optional)",
+    "pleaseChoose": "Bitte wählen",
     "whyYouSeeThis": "Das passt zu Ihrem Mandat:",
     "respondError": "Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     "interestSent": "Anfrage an das Startup gesendet.",
@@ -439,7 +441,6 @@
     "sendInterestBtn": "Intro-Anfrage senden",
     "declineTitle": "Warum passt dieses Startup nicht?",
     "declineHint": "Ihr Feedback optimiert die zukünftigen wöchentlichen Digests.",
-    "reasonLabel": "Grund",
     "declineBtn": "Profil ablehnen"
   },
   "dsa": {

@@ -91,12 +91,7 @@ class DeclineReason(ReferenceModel):
 
     class Meta(ReferenceModel.Meta):
         db_table = "decline_reasons"
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(mandate_criterion__isnull=True) | Q(mandate_criterion__in=DeclineReasonCriterion.values),
-                name="chk_decline_reasons_criterion",
-            )
-        ]
+
 
 
 

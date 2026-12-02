@@ -135,10 +135,12 @@ class CriterionSuggestion(models.Model):
     )
     decline_reason = models.ForeignKey(
         DeclineReason,
+        null=True,
+        blank=True,
         on_delete=models.PROTECT,
         related_name="+",
     )
-    # Например:  "stage", "ticket_size"
+    # Например:  "stage", "check_size"
     criterion = models.CharField(max_length=32)
     decline_count = models.PositiveSmallIntegerField(default=1)
 
@@ -189,14 +191,12 @@ class Introduction(models.Model):
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     
     investor_profile = models.ForeignKey(
-        InvestorProfile,
-        on_delete=models.PROTECT,
-        related_name="introductions",
+        InvestorProfile, on_delete=models.PROTECT,
+        related_name="introductions", db_index=False,  # покрыт uq_introductions_pair
     )
     startup_profile = models.ForeignKey(
-        StartupProfile,
-        on_delete=models.PROTECT,
-        related_name="introductions",
+        StartupProfile, on_delete=models.PROTECT,
+        related_name="introductions", db_index=False,  # покрыт idx_intro_startup_status
     )
     teaser = models.ForeignKey(
         Teaser,
@@ -238,11 +238,8 @@ class Introduction(models.Model):
         blank=True,
     )
     decline_reason = models.ForeignKey(
-        DeclineReason,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="+",
+        DeclineReason, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+", db_index=False,
     )
     expired_at = models.DateTimeField(null=True, blank=True)
     
@@ -252,15 +249,10 @@ class Introduction(models.Model):
     class Meta:
         db_table = "introductions"
         constraints = [
-            # Защита от дублей: пара инвестор-стартап создается один раз
-            models.UniqueConstraint(
-                fields=["investor_profile", "startup_profile"],
-                name="uq_introductions_pair",
-            ),
+            models.UniqueConstraint(fields=["investor_profile", "startup_profile"], name="uq_introductions_pair"),
         ]
         indexes = [
             models.Index(fields=["startup_profile", "status"], name="idx_intro_startup_status"),
-            models.Index(fields=["investor_profile", "status"], name="idx_intro_investor_status"),
             models.Index(fields=["status", "request_expires_at"], name="idx_intro_expiry"),
         ]
     

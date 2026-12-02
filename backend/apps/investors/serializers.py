@@ -1,6 +1,7 @@
+from django.utils.translation import get_language
 from rest_framework import serializers
 
-from common.models import BusinessModel, Country, Sector, Stage, InvestorType
+from common.models import BusinessModel, Country, Sector, Stage, InvestorType, DeclineReason
 from .models import Mandate, InvestorProfile
 
 
@@ -129,3 +130,8 @@ class InvestorProfileSerializer(serializers.ModelSerializer):
         model = InvestorProfile
         fields = ["organization_name", "investor_type", "country",
                   "contact_person_name", "contact_email"]
+
+
+
+        
+        

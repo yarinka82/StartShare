@@ -1,11 +1,11 @@
 import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
 import {
-  Alert, Box, Button,  Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
-  InputLabel, MenuItem, Select, Skeleton, Snackbar, Stack, TextField, Typography,
+  Alert, Box, Button,  Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+  Skeleton, Snackbar, Stack, TextField, Typography,
 } from "@mui/material";
 import { Navigate } from "react-router-dom";
 import { useInvestor } from "./InvestorProvider";
-import {useEffect, useState} from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import BlindTeaserCard from "../components/BlindTeaserCard";
@@ -13,16 +13,10 @@ import EmptyState from "../components/EmptyState";
 import { FOOTER_HEIGHT } from "../components/footerConfig";
 import MandateHistoryModal from "../components/MandateHistoryModal";
 import { useFeed } from "./FeedContext";
+import type { Dictionaries } from "../api/types";
+import i18n from "i18next";
 
-const DECLINE_REASONS = [
-  { code: "sector", labelKey: "matching.reasons.sector" },
-  { code: "stage", labelKey: "matching.reasons.stage" },
-  { code: "region", labelKey: "matching.reasons.region" },
-  { code: "ticket", labelKey: "matching.reasons.ticket" },
-  { code: "team", labelKey: "matching.reasons.team" },
-  { code: "metrics", labelKey: "matching.reasons.metrics" },
-  { code: "other", labelKey: "matching.reasons.other" },
-];
+
 
 type Toast = { severity: "success" | "error"; message: string } | null;
 
@@ -30,12 +24,22 @@ export default function FeedPage() {
   const { t } = useTranslation();
   const { profile } = useInvestor();
   const { cards, loading, loadError, reload: loadFeed, removeCard } = useFeed();
+  const [dicts, setDicts] = useState<Dictionaries | null>(null);
 
   useEffect(() => {
     void loadFeed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    api.dictionaries()
+      .then((d) => { if (!cancelled) setDicts(d); })
+      .catch(() => {});  // причина необязательна, отказ работает и без списка
+    return () => { cancelled = true; };
+  }, [i18n.language]);
+
+  const reasons = dicts?.decline_reasons ?? [];
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +50,7 @@ export default function FeedPage() {
   const [investorMessage, setInvestorMessage] = useState("");
 
   const [declineModalOpen, setDeclineModalOpen] = useState(false);
-  const [declineReason, setDeclineReason] = useState("sector");
+  const [declineReason, setDeclineReason] = useState("");
 
   const failToast = (e: unknown) =>
     setToast({
@@ -78,7 +82,7 @@ export default function FeedPage() {
     } catch (e) {
       if ((e as { status?: number })?.status === 409) {
         removeCard(activeCardId);          // the server already has an answer for this card
-        setInterestedModalOpen(false);     // or setDeclineModalOpen(false)
+        setInterestedModalOpen(false);
         setActiveCardId(null);
       }
       failToast(e);
@@ -91,7 +95,7 @@ export default function FeedPage() {
     const card = cards.find((c) => c.id === id);
     if (!card) return;
     setActiveCardId(card.card_id);
-    setDeclineReason("sector");
+    setDeclineReason("");
     setDeclineModalOpen(true);
   };
 
@@ -99,7 +103,11 @@ export default function FeedPage() {
     if (!activeCardId || busy) return;
     setBusy(true);
     try {
-      await api.respondToCard({ card_id: activeCardId, action: "declined", decline_reason: declineReason });
+      await api.respondToCard({
+        card_id: activeCardId,
+        action: "declined",
+        decline_reason: declineReason || undefined });
+
       removeCard(activeCardId);
       setDeclineModalOpen(false);
       setActiveCardId(null);
@@ -107,7 +115,7 @@ export default function FeedPage() {
     } catch (e) {
       if ((e as { status?: number })?.status === 409) {
         removeCard(activeCardId);          // the server already has an answer for this card
-        setInterestedModalOpen(false);     // or setDeclineModalOpen(false)
+        setDeclineModalOpen(false);
         setActiveCardId(null);
       }
       failToast(e);
@@ -215,19 +223,20 @@ export default function FeedPage() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("matching.declineHint", "Цей зворотний зв'язок допоможе оптимізувати наступні щотижневі дайджести.")}
           </Typography>
-          <FormControl fullWidth size="small">
-            <InputLabel id="decline-reason-label">{t("matching.reasonLabel", "Причина")}</InputLabel>
-            <Select
-              labelId="decline-reason-label"
+            <TextField
+              select fullWidth size="small"
+              label={t("matching.reasonLabel", "Reason (optional)")}
               value={declineReason}
-              label={t("matching.reasonLabel", "Причина")}
               onChange={(e) => setDeclineReason(e.target.value)}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
             >
-              {DECLINE_REASONS.map((r) => (
-                <MenuItem key={r.code} value={r.code}>{t(r.labelKey, r.code)}</MenuItem>
+              <MenuItem value="">
+                <em>{t("matching.pleaseChoose")}</em>
+              </MenuItem>
+              {reasons.map((r) => (
+                <MenuItem key={r.code} value={r.code}>{r.name}</MenuItem>
               ))}
-            </Select>
-          </FormControl>
+            </TextField>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setDeclineModalOpen(false)} color="inherit" disabled={busy}>
