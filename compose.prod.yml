@@ -6,12 +6,12 @@ x-backend-common: &backend-common
       format: raw
   environment: &backend-env
     DJANGO_DEBUG: "0"
-    DJANGO_ALLOWED_HOSTS: "crm.moomdoom.com,localhost,127.0.0.1"
+    DJANGO_ALLOWED_HOSTS: "startshare.moomdoom.com,localhost,127.0.0.1"
     APP_ENV: "production"
     REDIS_URL: "redis://redis:6379/0"
     TEASER_AVV_SIGNED: "false"
-    FRONTEND_URL: "https://crm.moomdoom.com"
-    CSRF_TRUSTED_ORIGINS: "https://crm.moomdoom.com"
+    FRONTEND_URL: "https://startshare.moomdoom.com"
+    CSRF_TRUSTED_ORIGINS: "https://startshare.moomdoom.com"
   depends_on: [redis]
   networks: [startshare]
 
