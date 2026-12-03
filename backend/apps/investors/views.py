@@ -90,6 +90,7 @@ class InvestorStateView(APIView):
         return Response(build_state(request.user))
 
 
+
 class ConfirmStatusView(APIView):
     """Подтверждение статуса инвестора (Текст C)."""
 

@@ -3,11 +3,12 @@ from typing import TypedDict, Any
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password as run_password_validators
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Count, Min
 from django.utils import translation
 from django.utils.translation import ngettext
 from rest_framework import serializers
 
-from apps.accounts.models import UserRole, PlatformConfig
+from apps.accounts.models import UserRole, PlatformConfig, DataAccessLog
 
 
 # NOTE: custom validation messages are stable error codes (e.g. "accept_agb_required").
@@ -175,7 +176,9 @@ def _provider_configured(provider_id: str) -> bool:
 class PlatformConfigSerializer(serializers.ModelSerializer):
     ai_providers = serializers.SerializerMethodField()
     ai_model = serializers.CharField(allow_blank=True, required=False)
-
+    access_log_count = serializers.SerializerMethodField()
+    access_log_oldest = serializers.SerializerMethodField()
+    
     class Meta:
         model = PlatformConfig
         fields = [
@@ -195,11 +198,17 @@ class PlatformConfigSerializer(serializers.ModelSerializer):
             "survey_day_second",
             "updated_at",
             "ai_providers",
+            "data_access_log_retention_months",
+            "updated_at",
+            "ai_providers",
+            "access_log_count",
+            "access_log_oldest",
         ]
         read_only_fields = ["updated_at"]
         extra_kwargs = {
             "ai_temperature": {"min_value": 0, "max_value": 1},
             "max_deck_size_mb": {"min_value": 1, "max_value": 200},
+            "data_access_log_retention_months": {"min_value": 1, "max_value": 120},
             "deck_retention_hours": {"min_value": 1},
             "draft_expiry_days": {"min_value": 1},
             "min_digest_cards": {"min_value": 1},
@@ -214,10 +223,29 @@ class PlatformConfigSerializer(serializers.ModelSerializer):
     def get_ai_providers(self, obj):
         return AI_PROVIDER_CATALOG
     
+    def _log_stats(self):
+        # один запрос на сериализатор; сериализатор создаётся на каждый запрос
+        if not hasattr(self, "_stats"):
+            self._stats = DataAccessLog.objects.aggregate(
+                c=Count("id"), o=Min("accessed_at")
+            )
+        return self._stats
+
+    def get_access_log_count(self, obj):
+        return self._log_stats()["c"]
+
+    def get_access_log_oldest(self, obj):
+        o = self._log_stats()["o"]
+        return o.isoformat() if o else None
+    
     def validate(self, attrs):
         inst = self.instance
         
-        if "ai_provider" in attrs or "ai_model" in attrs:
+        provider_changed = (
+                ("ai_provider" in attrs and attrs["ai_provider"] != inst.ai_provider)
+                or ("ai_model" in attrs and attrs["ai_model"] != inst.ai_model)
+        )
+        if provider_changed:
             provider_id = attrs.get("ai_provider", inst.ai_provider)
             provider = _CATALOG_BY_ID.get(provider_id)
             if provider is None:

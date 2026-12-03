@@ -63,12 +63,8 @@ def send_intro_request_to_startup(intro):
     """
     startup_user = intro.startup_profile.user
     inv = intro.investor_profile
-    inv_type = (
-        inv.investor_type.name
-        if hasattr(inv, "investor_type") and inv.investor_type and hasattr(inv.investor_type, "name")
-        else getattr(inv, "investor_type_id", "Investor")
-    )
-    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173")
+    inv_type = inv.investor_type.name_de if inv.investor_type else "Investor"
+    frontend_url = getattr(settings, "FRONTEND_URL")
 
     # Дістаємо Текст D напряму з БД
     text_d = get_active_legal_text(code=getattr(LegalDocumentCode, "D", "D"), language="de")

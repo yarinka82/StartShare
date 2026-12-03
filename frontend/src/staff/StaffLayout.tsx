@@ -4,6 +4,7 @@ import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import SettingsSuggestOutlinedIcon from "@mui/icons-material/SettingsSuggestOutlined";
 import ShieldIcon from "@mui/icons-material/Shield";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import { Box, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
@@ -20,8 +21,10 @@ export default function StaffLayout() {
       label: t("staff.dashboard.tabs.users", "Користувачі та Інвестори") },
     { key: "consents", to: "/staff/dashboard/consents", icon: <FactCheckOutlinedIcon />,
       label: t("staff.dashboard.tabs.consents", "Аудит згод (DSGVO)") },
+    { key: "access-log", to: "/staff/dashboard/access-log", icon: <VisibilityOutlinedIcon />,
+      label: t("staff.dashboard.tabs.accessLog", "Журнал доступу до даних") },
     { key: "events", to: "/staff/dashboard/events", icon: <HistoryOutlinedIcon />,
-      label: t("staff.dashboard.tabs.events", "Журнал подій (Audit Log)") },
+      label: t("staff.dashboard.tabs.events", "Журнал подій") },   // было "(Audit Log)"
     { key: "config", to: "/staff/dashboard/config", icon: <SettingsSuggestOutlinedIcon />,
       label: t("staff.dashboard.tabs.config", "Налаштування платформи") },
     { key: "legal", to: "/staff/dashboard/legal", icon: <MenuBookOutlinedIcon />,

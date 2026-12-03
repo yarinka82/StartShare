@@ -544,7 +544,8 @@
         "moderation": "DSA Notices (Art. 16)",
         "users": "Users & Investors",
         "consents": "Consent Records (GDPR)",
-        "events": "Event Log (Audit Log)",
+        "events": "Event log",
+        "accessLog": "Data access log",
         "legal": "Legal texts (A–G, AGB)",
         "config": "Platform Settings"
       },

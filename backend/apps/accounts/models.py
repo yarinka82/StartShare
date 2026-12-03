@@ -3,6 +3,7 @@ from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 from django.utils import timezone
+from django.db.models.functions import Now
 
 
 def created_at_field():
@@ -169,7 +170,7 @@ class UserConsent(models.Model):
 
 class PlatformConfig(models.Model):
     """Глобальні системні налаштування платформи (Singleton: завжди ID=1)."""
-    
+    data_access_log_retention_months = models.PositiveSmallIntegerField(default=24)
     # 1. ШІ та LLM
     ai_provider = models.CharField(max_length=32, default="gemini")
     ai_model = models.CharField(max_length=64, default="gemini-3.8-flash")
@@ -214,3 +215,79 @@ class PlatformConfig(models.Model):
     
     def __str__(self):
         return f"Config (Model: {self.ai_model}, Intro TTL: {self.intro_request_expiry_days}d)"
+
+
+
+class ActorType(models.TextChoices):
+    STARTUP = "startup", "Startup"
+    INVESTOR = "investor", "Investor"
+    STAFF = "staff", "Staff"
+    SYSTEM = "system", "System"
+
+
+class Action(models.TextChoices):
+    VIEW = "view", "View"
+    DISCLOSE = "disclose", "Disclose"   # система отправила контакты (письмо после интро)
+    EXPORT = "export", "Export"
+    UPDATE = "update", "Update"
+    DELETE = "delete", "Delete"
+
+
+class Purpose(models.TextChoices):
+    INTRO_CONTACT = "intro_contact", "Intro contact disclosure"
+    USER_LIST = "user_list", "Staff user list"
+    MODERATION = "moderation", "Moderation"
+    AUDIT = "audit", "Access log review"
+    SUPPORT = "support", "Support"
+    EXPORT = "export", "Data export"
+    RETENTION = "retention", "Retention cleanup"
+
+
+class AppendOnlyQuerySet(models.QuerySet):
+    def update(self, *a, **kw):
+        raise PermissionError("data_access_log is append-only")
+
+    def delete(self):
+        raise PermissionError("data_access_log is append-only")
+
+
+class DataAccessLog(models.Model):
+    """GDPR: кто, когда и зачем получил доступ к персональным данным (append-only)."""
+
+    actor_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="+", db_index=False,
+    )
+    actor_type = models.CharField(max_length=8, choices=ActorType.choices)
+    action = models.CharField(max_length=8, choices=Action.choices)
+    target_table = models.CharField(max_length=64)
+    target_id = models.BigIntegerField(null=True, blank=True)   # null для списков
+    subject_user_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    subject_count = models.PositiveIntegerField(default=1)
+    purpose = models.CharField(max_length=32, choices=Purpose.choices)
+    accessed_at = models.DateTimeField(db_default=Now(), db_index=True)
+
+    objects = AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        db_table = "data_access_log"
+        ordering = ["-accessed_at"]
+        constraints = [
+            models.CheckConstraint(
+                name="ck_dal_actor_matches_type",
+                condition=(
+                    models.Q(actor_type="system", actor_user__isnull=True)
+                    | (~models.Q(actor_type="system") & models.Q(actor_user__isnull=False))
+                ),
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise PermissionError("data_access_log is append-only")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("data_access_log is append-only")
+
+

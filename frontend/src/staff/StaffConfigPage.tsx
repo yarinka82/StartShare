@@ -49,6 +49,9 @@ interface ConfigDto {
   survey_day_second: number;
   updated_at?: string;
   ai_providers?: ProviderOption[];
+  data_access_log_retention_months: NumField;
+  access_log_count?: number;            // только чтение
+  access_log_oldest?: string | null;    // только чтение
 }
 
 type NumKey =
@@ -58,7 +61,10 @@ type NumKey =
   | "draft_expiry_days"
   | "min_digest_cards"
   | "max_digest_cards"
-  | "intro_request_expiry_days";
+  | "intro_request_expiry_days"
+  | "intro_reminder_days"
+  | "card_active_days"
+  | "data_access_log_retention_months";
 
 // Запасний каталог, якщо бекенд не віддає ai_providers.
 const FALLBACK_PROVIDERS: ProviderOption[] = [
@@ -123,7 +129,13 @@ export default function StaffConfigPage() {
     if (!config) return;
 
     // ai_providers — лише для читання, на бекенд не відправляємо.
-    const { ai_providers: _catalog, updated_at: _updatedAt, ...payload } = config;
+    const {
+      ai_providers: _catalog,
+      updated_at: _updatedAt,
+      access_log_count: _count,
+      access_log_oldest: _oldest,
+      ...payload
+    } = config;
 
     const hasEmpty = Object.values(payload).some((v) => v === "" || (typeof v === "number" && Number.isNaN(v)));
     if (hasEmpty) {
@@ -343,14 +355,7 @@ export default function StaffConfigPage() {
               onChange={(e) => setNum("max_digest_cards", e.target.value, (s) => parseInt(s, 10))}
               helperText={t("staff.config.maxDigestHelper", "За ТЗ: 5 тизерів")}
             />
-            <TextField
-              label={t("staff.config.introExpiryDays", "Таймаут інтро для стартапу (дні)")}
-              size="small"
-              type="number"
-              value={config.intro_request_expiry_days}
-              onChange={(e) => setNum("intro_request_expiry_days", e.target.value, (s) => parseInt(s, 10))}
-              helperText={t("staff.config.introExpiryHelper", "За ТЗ: 7 днів")}
-            />
+
           </Box>
         </Box>
 
@@ -365,31 +370,28 @@ export default function StaffConfigPage() {
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2.5, mb: 3 }}>
             <TextField
               label={t("staff.config.introExpiryDays", "Термін на відповідь Freigabe (дні)")}
-              size="small"
-              type="number"
-              slotProps={{ htmlInput: { min: 1, max: 30 } }}
+              size="small" type="number"
+              slotProps={{ htmlInput: { min: 1, max: 60 } }}
               value={config.intro_request_expiry_days}
-              onChange={(e) => setConfig({ ...config, intro_request_expiry_days: parseInt(e.target.value) || 7 })}
+              onChange={(e) => setNum("intro_request_expiry_days", e.target.value, (s) => parseInt(s, 10))}
               helperText={t("staff.config.q01Helper", "Q-01: за замовчуванням 7 днів")}
             />
 
             <TextField
               label={t("staff.config.introReminderDays", "Нагадування стартапу (дні)")}
-              size="small"
-              type="number"
-              slotProps={{ htmlInput: { min: 1, max: 20 } }}
+              size="small" type="number"
+              slotProps={{ htmlInput: { min: 1, max: 30 } }}
               value={config.intro_reminder_days}
-              onChange={(e) => setConfig({ ...config, intro_reminder_days: parseInt(e.target.value) || 4 })}
+              onChange={(e) => setNum("intro_reminder_days", e.target.value, (s) => parseInt(s, 10))}
               helperText={t("staff.config.q32Helper", "Q-32: за замовчуванням 4 дні")}
             />
 
             <TextField
               label={t("staff.config.cardActiveDays", "Активність картки в дайджесті (дні)")}
-              size="small"
-              type="number"
-              slotProps={{ htmlInput: { min: 1, max: 14 } }}
+              size="small" type="number"
+              slotProps={{ htmlInput: { min: 1, max: 30 } }}
               value={config.card_active_days}
-              onChange={(e) => setConfig({ ...config, card_active_days: parseInt(e.target.value) || 4 })}
+              onChange={(e) => setNum("card_active_days", e.target.value, (s) => parseInt(s, 10))}
               helperText={t("staff.config.q27Helper", "Q-27: приховувати без реакції")}
             />
           </Box>
@@ -416,6 +418,39 @@ export default function StaffConfigPage() {
           </Box>
         </Box>
 
+        <Divider />
+
+    {/* 5. ЖУРНАЛ ДОСТУПУ ДО ДАНИХ */}
+    <Box>
+      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#17407a", mb: 2 }}>
+        🔒 {t("staff.config.accessLogSection", "Журнал доступу до даних (DSGVO)")}
+      </Typography>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2.5 }}>
+        <TextField
+          label={t("staff.config.accessLogRetention", "Термін зберігання (місяці)")}
+          size="small"
+          type="number"
+          slotProps={{ htmlInput: { min: 1, max: 120 } }}
+          value={config.data_access_log_retention_months}
+          onChange={(e) => setNum("data_access_log_retention_months", e.target.value, (s) => parseInt(s, 10))}
+          helperText={t("staff.config.accessLogRetentionHelper", "Старіші записи видаляються автоматично")}
+        />
+        <TextField
+          label={t("staff.config.accessLogCount", "Записів у журналі")}
+          size="small"
+          disabled
+          value={config.access_log_count?.toLocaleString(i18n.resolvedLanguage) ?? "—"}
+        />
+        <TextField
+          label={t("staff.config.accessLogOldest", "Найстаріший запис")}
+          size="small"
+          disabled
+          value={config.access_log_oldest
+            ? new Date(config.access_log_oldest).toLocaleDateString(i18n.resolvedLanguage)
+            : "—"}
+        />
+      </Box>
+    </Box>
 
 
         {/* КНОПКА ЗБЕРЕЖЕННЯ */}

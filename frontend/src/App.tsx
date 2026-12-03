@@ -26,6 +26,7 @@ import MandatePage from "./investor/MandatePage";
 import PrivacyPage from "./components/PrivacyPage";
 import StaffConfigPage from "./staff/StaffConfigPage";
 import InvestorProfilePage from "./investor/InvestorProfilePage";
+import StaffAccessLogPage from "./staff/StaffAccessLogPage";
 
 export default function App() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
       <Route index element={<StaffModerationPage />} />
       <Route path="users" element={<StaffUsersPage />} />
       <Route path="consents" element={<StaffConsentsPage />} />
+      <Route path="access-log" element={<StaffAccessLogPage />} />
       <Route path="events" element={<StaffEventsPage />} />
       <Route path="config" element={<StaffConfigPage />} />
       <Route path="legal" element={<StaffLegalDocsPage />} />

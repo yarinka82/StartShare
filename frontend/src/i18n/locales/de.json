@@ -531,7 +531,8 @@
         "moderation": "DSA-Meldungen (Art. 16)",
         "users": "Nutzer & Investoren",
         "consents": "Einwilligungsnachweis (DSGVO)",
-        "events": "Ereignisprotokoll (Audit Log)",
+        "events": "Ereignisprotokoll",
+        "accessLog": "Datenzugriffsprotokoll",
         "legal": "Rechtstexte (A–G, AGB)",
         "config": "Plattformeinstellungen"
       },

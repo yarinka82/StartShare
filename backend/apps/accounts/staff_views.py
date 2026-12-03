@@ -1,10 +1,14 @@
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import permissions, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.data_access import log_access
 from apps.accounts.serializers import PlatformConfigSerializer
-from apps.accounts.models import User, UserConsent, UserRole, LegalDocument, PlatformConfig
+from apps.accounts.models import User, UserConsent, UserRole, LegalDocument, PlatformConfig, Purpose, Action, \
+    DataAccessLog
 from apps.analytics.models import Event
 from apps.investors.models import Mandate
 from apps.startups.models import Report, ReportDecision, ReportStatus
@@ -125,6 +129,9 @@ class StaffUsersListView(APIView):
                         "stages": current_mandate.stage_codes,
                     }
             data.append(item)
+        log_access(request.user, table="users", action=Action.VIEW,
+                   purpose=Purpose.USER_LIST, ids=[u.id for u in users])
+            
         return Response(data)
 
 
@@ -354,6 +361,66 @@ class StaffLegalDocumentsListView(APIView):
             "version": new_doc.version,
             "language": new_doc.language,
         }, status=status.HTTP_201_CREATED)
+    
+    
+    
+class StaffAccessLogPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+def _parse_date(value):
+    try:
+        return parse_date(value or "")
+    except ValueError:
+        return None
+    
+
+# ТАБ: ЖУРНАЛ ДОСТУПУ ДО ДАНИХ
+class StaffAccessLogView(APIView):
+    """GET /api/auth/staff/access-log/ — журнал доступу до персональних даних (DSGVO)."""
+    permission_classes = [IsStaff]
+
+    def get(self, request):
+        qp = request.query_params
+        qs = DataAccessLog.objects.select_related("actor_user").order_by("-accessed_at", "-id")
+
+        if d := _parse_date(qp.get("date_from")):
+            qs = qs.filter(accessed_at__date__gte=d)
+        if d := _parse_date(qp.get("date_to")):
+            qs = qs.filter(accessed_at__date__lte=d)
+        if (v := qp.get("action")) in Action.values:
+            qs = qs.filter(action=v)
+        if v := qp.get("actor"):
+            qs = qs.filter(actor_user__email__icontains=v)
+        if (v := qp.get("subject_user_id", "")).isdigit():
+            qs = qs.filter(subject_user_id=int(v))
+
+        paginator = StaffAccessLogPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        data = [
+            {
+                "id": r.id,
+                "accessed_at": r.accessed_at.isoformat(),
+                "actor_email": r.actor_user.email if r.actor_user else None,
+                "actor_type": r.actor_type,
+                "action": r.action,
+                "target_table": r.target_table,
+                "target_id": r.target_id,
+                "subject_user_id": r.subject_user_id,
+                "purpose": r.purpose,
+                "subject_count": r.subject_count,
+            }
+            for r in page
+        ]
+
+        # открытие самого журнала тоже логируем, но только первую страницу,
+        # иначе каждое листание добавляет по строке
+        if qp.get("page", "1") == "1":
+            log_access(request.user, table="data_access_log",
+                       action=Action.VIEW, purpose=Purpose.AUDIT, ids=[])
+        return paginator.get_paginated_response(data)
     
     
     

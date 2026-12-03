@@ -12,6 +12,8 @@ class EventRole(models.TextChoices):
 class EventName(models.TextChoices):
     REGISTERED = "registered", "Registered"
     STATUS_CONFIRMED = "status_confirmed", "Investor confirmed status (text C)"
+    STATUS_CHANGED = "status_changed", "Introduction status changed"
+    INTRO_CONTACT_DISCLOSED = "intro_contact_disclosed", "Contacts disclosed after intro"
     MANDATE_SAVED = "mandate_saved", "Investor saved mandate (v1)"
     MANDATE_CHANGED = "mandate_changed", "Investor changed mandate (vX)"
     DECK_UPLOADED = "deck_uploaded", "Startup uploaded pitch deck"
@@ -52,3 +54,6 @@ class Event(models.Model):
     
     def __str__(self):
         return f"[{self.role}] {self.name} @ {self.created_at:%Y-%m-%d %H:%M}"
+    
+    
+    

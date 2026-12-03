@@ -3,9 +3,16 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.analytics.models import Event, EventName
+from apps.accounts.data_access import log_access
+from apps.accounts.models import Purpose, Action
+from apps.analytics.models import Event, EventName, EventRole
 from apps.investors.models import Introduction
 from apps.investors.services.intro_state_machine import InvalidTransition
+
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # Матриця дозволених переходів строго за ТЗ:
 ALLOWED_TRANSITIONS = {
@@ -37,21 +44,37 @@ def _get_locked_intro(intro_id: int) -> Introduction:
     return Introduction.objects.select_for_update().get(pk=intro_id)
 
 
+def _log_contact_disclosed(intro: Introduction):
+    """Метрика воронки: интро дошло до обмена контактами. Без ПДн."""
+    try:
+        with transaction.atomic():   # savepoint, чтобы сбой не ломал внешнюю транзакцию
+            Event.objects.create(
+                name=EventName.INTRO_CONTACT_DISCLOSED,
+                role=EventRole.SYSTEM,
+                entity_type="introduction",
+                entity_id=intro.id,
+                properties={"intro_id": intro.id},
+            )
+    except Exception:
+        logger.exception("intro_contact_disclosed event failed")
+        
+
 def _log_status_changed(intro: Introduction, prev_status: str, user=None, time_to_react=None):
     """Фіксує аналітичну подію status_changed без персональних даних (I8)."""
     try:
-        Event.objects.create(
-            name=getattr(EventName, "STATUS_CHANGED", "status_changed"),
-            user=user,
-            properties={
-                "intro_id": intro.id,
-                "from_status": prev_status,
-                "to_status": intro.status,
-                "time_to_react_seconds": time_to_react,
-            },
-        )
+        with transaction.atomic():
+            Event.objects.create(
+                name=getattr(EventName, "STATUS_CHANGED", "status_changed"),
+                user=user,
+                properties={
+                    "intro_id": intro.id,
+                    "from_status": prev_status,
+                    "to_status": intro.status,
+                    "time_to_react_seconds": time_to_react,
+                },
+            )
     except Exception:
-        pass
+        logger.exception("status_changed event failed")
 
 
 # =====================================================================
@@ -65,7 +88,9 @@ def interest(intro_id: int, message: str = "", user=None) -> Introduction:
     with transaction.atomic():
         intro = _get_locked_intro(intro_id)
         prev = intro.status
-
+        if prev != Introduction.Status.SUGGESTED:
+            raise InvalidTransition(f"Cannot decline an intro in status {prev}.")
+        
         now = timezone.now()
         expire_days = getattr(settings, "INTRO_EXPIRE_DAYS", 7)
 
@@ -87,6 +112,8 @@ def decline_by_investor(intro_id: int, decline_reason=None, user=None) -> Introd
     with transaction.atomic():
         intro = _get_locked_intro(intro_id)
         prev = intro.status
+        if prev != Introduction.Status.SUGGESTED:
+            raise InvalidTransition(f"Cannot decline an intro in status {prev}.")
 
         now = timezone.now()
         intro.status = Introduction.Status.DECLINED
@@ -171,17 +198,29 @@ def expire(intro_id: int) -> Introduction:
 
 
 def mark_introduced(intro_id: int) -> Introduction:
-    """
-    ACCEPTED -> INTRODUCED (викликається автоматично після успішної доставки обох листів з контактами).
-    """
     with transaction.atomic():
         intro = _get_locked_intro(intro_id)
         prev = intro.status
+        if prev != Introduction.Status.ACCEPTED:
+            raise InvalidTransition(f"Cannot mark introduced from status {prev}.")
 
         now = timezone.now()
         intro.status = Introduction.Status.INTRODUCED
         intro.introduced_at = now
         intro.save()
 
+        investor_user_id = intro.investor_profile.user_id
+        startup_user_id = intro.startup_profile.user_id
+
+        if intro.intro_email_sent_to_startup:
+            log_access(None, table="introductions", action=Action.DISCLOSE,
+                       purpose=Purpose.INTRO_CONTACT, ids=[intro.id],
+                       subject_user_id=investor_user_id)
+        if intro.intro_email_sent_to_investor:
+            log_access(None, table="introductions", action=Action.DISCLOSE,
+                       purpose=Purpose.INTRO_CONTACT, ids=[intro.id],
+                       subject_user_id=startup_user_id)
+
         _log_status_changed(intro, prev)
+        _log_contact_disclosed(intro)
         return intro
