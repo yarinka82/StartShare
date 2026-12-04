@@ -117,7 +117,7 @@ export default function StaffAccessLogPage() {
             size="small" select label={t("staff.dashboard.accessLog.action", "Дія")}
             value={action} onChange={(e) => setAction(e.target.value)} sx={{ minWidth: 140 }}
           >
-            <MenuItem value="">{t("common.all", "Усі")}</MenuItem>
+            <MenuItem value="">{t("common.all")}</MenuItem>
             {ACTIONS.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
           </TextField>
           <TextField

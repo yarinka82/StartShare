@@ -71,6 +71,7 @@
   "common": {
     "unsavedTitle": "Є незбережені зміни",
     "unsavedText": "Якщо піти зараз, внесені зміни буде втрачено.",
+    "all": "Усі",
     "stay": "Залишитись",
     "leaveWithoutSaving": "Піти без збереження",
     "tryAgain": "Спробувати ще раз",
@@ -302,7 +303,6 @@
     "NL": "Netherlands", "PL": "Poland", "PT": "Portugal", "RO": "Romania",
     "SK": "Slovakia", "SI": "Slovenia", "ES": "Spain", "SE": "Sweden"
   },
-
     "investorTypes": {
       "business-angel": "Бізнес-ангел",
       "vc": "Венчурний фонд (VC)",
@@ -539,6 +539,19 @@
         "accessLog": "Журнал доступу до даних",
         "legal": "Юридичні тексти (A–G, AGB)",
         "config": "Налаштування платформи"
+      },
+      "accessLog": {
+        "time": "Час",
+        "actor": "Хто",
+        "action": "Дія",
+        "target": "Об'єкт",
+        "subject": "Чиї дані",
+        "purpose": "Мета",
+        "count": "Кількість",
+        "from": "Від",
+        "to": "До",
+        "searchActor": "Email актора",
+        "searchSubject": "ID суб'єкта даних"
       },
       "table": {
         "role": "Роль",

@@ -72,6 +72,7 @@
     "unsavedTitle": "Es gibt ungespeicherte Änderungen",
     "unsavedText": "Wenn Sie jetzt gehen, gehen Ihre Änderungen verloren.",
     "stay": "Bleiben",
+    "all": "Alle",
     "leaveWithoutSaving": "Ohne Speichern verlassen",
     "retry": "Erneut versuchen",
     "tryAgain": "Erneut versuchen",
@@ -535,6 +536,19 @@
         "accessLog": "Datenzugriffsprotokoll",
         "legal": "Rechtstexte (A–G, AGB)",
         "config": "Plattformeinstellungen"
+      },
+      "accessLog": {
+        "time": "Zeit",
+        "actor": "Akteur",
+        "action": "Aktion",
+        "target": "Objekt",
+        "subject": "Betroffene Person",
+        "purpose": "Zweck",
+        "count": "Anzahl",
+        "from": "Von",
+        "to": "Bis",
+        "searchActor": "E-Mail des Akteurs",
+        "searchSubject": "ID der betroffenen Person"
       },
       "table": {
         "role": "Rolle",

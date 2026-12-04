@@ -69,6 +69,7 @@
     "language": "Language"
   },
   "common": {
+    "all": "All",
     "unsavedTitle": "You have unsaved changes",
     "unsavedText": "If you leave now, your changes will be lost.",
     "stay": "Stay",
@@ -540,6 +541,19 @@
       "searchEvents": "Search by event, role, ID or parameters",
       "searchUsers": "Search by email or organization",
       "subtitle": "DSA compliance management, user moderation, and audit logging according to German standards.",
+      "accessLog": {
+        "time": "Time",
+        "actor": "Actor",
+        "action": "Action",
+        "target": "Target",
+        "subject": "Data subject",
+        "purpose": "Purpose",
+        "count": "Count",
+        "from": "From",
+        "to": "To",
+        "searchActor": "Actor email",
+        "searchSubject": "Data subject ID"
+      },
       "tabs": {
         "moderation": "DSA Notices (Art. 16)",
         "users": "Users & Investors",
