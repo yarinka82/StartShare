@@ -38,13 +38,16 @@ def find_matches_for_mandate(mandate: Mandate, limit: int = 5):
             status="LIVE",
             moderation_hidden_at__isnull=True,
             sector_id__in=mandate.sector_codes,
-            stage_id__in=mandate.stage_codes,
             country_id__in=mandate.country_codes,
         )
         .filter(Exists(approved_teasers))
         .exclude(id__in=existing_intro_startup_ids)
         .select_related("country", "sector", "stage", "business_model")
     )
+    
+    # Стадия необязательна: пустой список означает «любая стадия»
+    if mandate.stage_codes:
+        candidates_qs = candidates_qs.filter(stage_id__in=mandate.stage_codes)
 
     # Жорсткий фільтр за сумою чека (round_amount_eur)
     if mandate.check_min_eur is not None:
@@ -74,7 +77,9 @@ def find_matches_for_mandate(mandate: Mandate, limit: int = 5):
             continue
 
         # Жорсткі критерії пройдені, тому вони завжди є причинами збігу
-        reason_codes = ["sector", "stage", "check_size", "country"]
+        reason_codes = ["sector", "check_size", "country"]
+        if mandate.stage_codes:
+            reason_codes.insert(1, "stage")
         soft_count = 0
 
         # М'який критерій: бізнес-модель (+1 до soft_match_count)

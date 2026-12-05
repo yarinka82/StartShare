@@ -131,7 +131,6 @@ class StartupProfile(models.Model):
                 | Q(
                     sector__isnull=False,
                     stage__isnull=False,
-                    business_model__isnull=False,
                     country__isnull=False,
                     round_amount_eur__isnull=False,
                     team_size__isnull=False,

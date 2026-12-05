@@ -1,6 +1,5 @@
-import { Box, MenuItem, Stack, TextField } from "@mui/material";
+import { Box, Stack, TextField } from "@mui/material";
 import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
-import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
@@ -12,7 +11,7 @@ const grid = { display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: 
 
 export default function CompanyPage() {
   const { t } = useTranslation();
-  const { values, dicts, fieldErrors, readOnly, change } = useProfile();
+  const { values, dicts, readOnly, change } = useProfile();
   const { state } = useLocation() as { state: { focus?: string } | null };
 
   // arriving from the checklist: scroll to and focus the first missing field
@@ -50,34 +49,34 @@ export default function CompanyPage() {
         </Box>
       </SectionCard>
 
-      <SectionCard
-        title={t("profile.sections.metrics")}
-        hint={t("profile.hints.metrics", )}
-        icon={<InsightsOutlinedIcon fontSize="small" />}
-      >
-        <Box sx={grid}>
-          <NumberField name="mrr" eur optional />
-          <Box />
-          <NumberField name="growth_percent" percent optional />
-          <TextField
-            data-field="growth_period"
-            disabled={readOnly}
-            select
-            label={t("profile.fields.growth_period")}
-            value={values.growth_period}
-            onChange={(e) => change("growth_period", e.target.value)}
-            error={!!fieldErrors.growth_period}
-            helperText={fieldErrors.growth_period}
-          >
-            <MenuItem value=""><em>—</em></MenuItem>
-            {dicts.growth_periods.map((g) => (
-              <MenuItem key={g.code} value={g.code}>
-                {t(`profile.growthPeriods.${g.code}`, { defaultValue: g.name })}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Box>
-      </SectionCard>
+      {/*<SectionCard*/}
+      {/*  title={t("profile.sections.metrics")}*/}
+      {/*  hint={t("profile.hints.metrics", )}*/}
+      {/*  icon={<InsightsOutlinedIcon fontSize="small" />}*/}
+      {/*>*/}
+      {/*  <Box sx={grid}>*/}
+      {/*    <NumberField name="mrr" eur optional />*/}
+      {/*    <Box />*/}
+      {/*    <NumberField name="growth_percent" percent optional />*/}
+      {/*    <TextField*/}
+      {/*      data-field="growth_period"*/}
+      {/*      disabled={readOnly}*/}
+      {/*      select*/}
+      {/*      label={t("profile.fields.growth_period")}*/}
+      {/*      value={values.growth_period}*/}
+      {/*      onChange={(e) => change("growth_period", e.target.value)}*/}
+      {/*      error={!!fieldErrors.growth_period}*/}
+      {/*      helperText={fieldErrors.growth_period}*/}
+      {/*    >*/}
+      {/*      <MenuItem value=""><em>—</em></MenuItem>*/}
+      {/*      {dicts.growth_periods.map((g) => (*/}
+      {/*        <MenuItem key={g.code} value={g.code}>*/}
+      {/*          {t(`profile.growthPeriods.${g.code}`, { defaultValue: g.name })}*/}
+      {/*        </MenuItem>*/}
+      {/*      ))}*/}
+      {/*    </TextField>*/}
+      {/*  </Box>*/}
+      {/*</SectionCard>*/}
     </Stack>
   );
 }

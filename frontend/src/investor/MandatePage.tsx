@@ -115,7 +115,6 @@ export default function MandatePage() {
     setForm(baseline);
     setErr(null);
   };
-
   const ticketAdornment = <InputAdornment position="end">{t("common.eur")}</InputAdornment>;
 
   return (
@@ -160,26 +159,36 @@ export default function MandatePage() {
             value={form.sector_codes} onChange={(v) => set("sector_codes", v)} optionLabel={label("sectors")}
             error={!!fieldError("sector_codes")} helperText={fieldError("sector_codes")}
           />
+          {/*<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>*/}
+          {/*  {t("investor.mandate.stagesHint")}*/}
+          {/*</Typography>*/}
           <ChipSelect
-            required label={t("investor.mandate.stages")} options={dicts.stages}
-            value={form.stage_codes} onChange={(v) => set("stage_codes", v)} optionLabel={label("stages")}
-            error={!!fieldError("stage_codes")} helperText={fieldError("stage_codes")}
+            label={t("investor.mandate.stagesOptional")}
+            options={dicts.stages}
+            value={form.stage_codes}
+            onChange={(v) => set("stage_codes", v)}
+            optionLabel={label("stages")}
+            error={!!fieldError("stage_codes")}
+            helperText={fieldError("stage_codes")}
           />
             <Box>
-              <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center" }}>
-                <Chip
-                  label="DACH"
-                  onClick={toggleDach}
-                  color={dachSelected ? "primary" : "default"}
-                  variant={dachSelected ? "filled" : "outlined"}
-                  title="DE, AT, CH"
+                <ChipSelect
+                  required label={t("investor.mandate.countries")} options={dicts.countries}
+                  value={form.country_codes} onChange={(v) => set("country_codes", v)} optionLabel={label("countries")}
+                  error={!!fieldError("country_codes")} helperText={fieldError("country_codes")}
                 />
-              </Stack>
-              <ChipSelect
-                required label={t("investor.mandate.countries")} options={dicts.countries}
-                value={form.country_codes} onChange={(v) => set("country_codes", v)} optionLabel={label("countries")}
-                error={!!fieldError("country_codes")} helperText={fieldError("country_codes")}
-              />
+                <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("investor.mandate.quickPick", "Швидко:")}
+                  </Typography>
+                  <Chip
+                    label="DACH" size="small" onClick={toggleDach}
+                    aria-pressed={dachSelected}
+                    color={dachSelected ? "primary" : "default"}
+                    variant={dachSelected ? "filled" : "outlined"}
+                    title="DE, AT, CH"
+                  />
+                </Stack>
             </Box>
 
 
@@ -187,13 +196,13 @@ export default function MandatePage() {
             <Typography variant="subtitle2" gutterBottom>{t("investor.mandate.ticket")} *</Typography>
             <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
               <TextField
-                label={t("investor.mandate.ticketMin")} required value={form.check_min_eur}
+                label={t("investor.mandate.ticketMin")} value={form.check_min_eur}
                 onChange={(e) => money("check_min_eur", e.target.value)}
                 error={!!fieldError("check_min_eur")} helperText={fieldError("check_min_eur")}
                 slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: ticketAdornment } }}
               />
               <TextField
-                label={t("investor.mandate.ticketMax")} required value={form.check_max_eur}
+                label={t("investor.mandate.ticketMax")} value={form.check_max_eur}
                 onChange={(e) => money("check_max_eur", e.target.value)}
                 error={!!fieldError("check_max_eur")} helperText={fieldError("check_max_eur")}
                 slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: ticketAdornment } }}
@@ -292,7 +301,7 @@ export default function MandatePage() {
         autoHideDuration={3500}
         onClose={() => setSavedMsg(false)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 } }}
+        sx={{ bottom: { xs: FOOTER_HEIGHT + 96, sm: FOOTER_HEIGHT + 88 } }}
       >
         <Alert severity="success" onClose={() => setSavedMsg(false)} variant="filled">
           {t("investor.mandate.saved")}

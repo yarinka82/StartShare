@@ -54,7 +54,7 @@ export interface Profile {
 
 export interface InvestorProfile {
   organization_name: string;
-  investor_type: string;   // code
+  investor_type: string | null;
   country: string;         // code
   contact_person_name: string;
   contact_email: string;
@@ -139,7 +139,7 @@ export interface ReportPayload {
 export interface StartupIntroDto {
   id: string; // public_id запиту знайомства
   investor_name: string;
-  investor_type: string;
+  investor_type: string | null;
   message: string;
   interested_at: string;
   expires_at: string;

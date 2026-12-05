@@ -53,36 +53,52 @@ def get_active_legal_text(code: str, language: str = "de") -> str:
 
 
 
-def send_intro_request_to_startup(intro):
-    """
-    I3: Надсилає лист стартапу про інтерес інвестора (Текст D з БД).
-    Суворо за ТЗ:
-    - Без контактів інвестора.
-    - Без тексту повідомлення інвестора (показується тільки в кабінеті!).
-    - Текст D дістається з таблиці legal_documents.
-    """
+_MAIL = {
+    "de": {
+        "subject": "Start Share: Neue Kontaktanfrage erhalten",
+        "body": "Guten Tag,\n\nder Investor {investor} {text_d}\n\n"
+                "Bitte prüfen Sie die Anfrage in Ihrem Dashboard und entscheiden Sie über die Freigabe:\n"
+                "{url}/profile\n\nFrist für Ihre Rückmeldung: 7 Tage.\n\n"
+                "Mit freundlichen Grüßen,\nStart Share Team",
+    },
+    "en": {
+        "subject": "Start Share: New contact request received",
+        "body": "Hello,\n\nthe investor {investor} {text_d}\n\n"
+                "Please review the request in your dashboard and decide on the release:\n"
+                "{url}/profile\n\nDeadline for your reply: 7 days.\n\n"
+                "Kind regards,\nStart Share Team",
+    },
+}
+
+
+def send_intro_request_to_startup(intro) -> bool:
+    """I3: письмо стартапу о запросе инвестора. Без контактов и без сообщения инвестора."""
     startup_user = intro.startup_profile.user
     inv = intro.investor_profile
-    inv_type = inv.investor_type.name_de if inv.investor_type else "Investor"
-    frontend_url = getattr(settings, "FRONTEND_URL")
+    lang = startup_user.preferred_language if startup_user.preferred_language in _MAIL else "de"
 
-    # Дістаємо Текст D напряму з БД
-    text_d = get_active_legal_text(code=getattr(LegalDocumentCode, "D", "D"), language="de")
+    text_d = get_active_legal_text(code=LegalDocumentCode.D, language=lang)
+    if not text_d:
+        logger.error("Legal text D missing for lang=%s, intro=%s", lang, intro.id)
+        return False
 
-    send_mail(
-        subject="Start Share: Neue Kontaktanfrage erhalten",
-        message=(
-            f"Guten Tag,\n\n"
-            f"der Investor '{inv.organization_name}' ({inv_type}) {text_d}\n\n"
-            f"Bitte prüfen Sie die Anfrage in Ihrem Dashboard und entscheiden Sie über die Freigabe:\n"
-            f"{frontend_url}/profile\n\n"
-            f"Frist für Ihre Rückmeldung: 7 Tage.\n\n"
-            f"Mit freundlichen Grüßen,\nStart Share Team"
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "Start Share <noreply@startshare.de>"),
-        recipient_list=[startup_user.email],
-        fail_silently=True,
-    )
+    inv_type = inv.investor_type.name_de if inv.investor_type else None
+    investor = f"'{inv.organization_name}'" + (f" ({inv_type})" if inv_type else "")
+
+    tpl = _MAIL[lang]
+    try:
+        send_mail(
+            subject=tpl["subject"],
+            message=tpl["body"].format(investor=investor, text_d=text_d, url=settings.FRONTEND_URL),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[startup_user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        logger.exception("Intro request mail failed, intro=%s", intro.id)
+        return False
+    return True
+
 
 
 def send_intro_reminder_to_startup(intro):

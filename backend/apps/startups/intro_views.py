@@ -34,29 +34,21 @@ class StartupIntrosListView(APIView):
                 startup_profile=profile,
                 status=Introduction.Status.INTERESTED,
             )
-            .select_related("investor_profile", "investor_profile__user")
+            .select_related("investor_profile", "investor_profile__investor_type")
             .order_by("-interested_at")
         )
-
+        
         data = []
         for intro in intros_qs:
             inv = intro.investor_profile
-
-            inv_type_display = "Professional Investor"
-            if hasattr(inv, "investor_type") and inv.investor_type:
-                inv_type_display = (
-                    getattr(inv.investor_type, "name", None)
-                    or getattr(inv.investor_type, "name_de", None)
-                    or getattr(inv.investor_type, "code", None)
-                    or str(inv.investor_type)
-                )
-
+            inv_type = inv.investor_type.name_de if inv.investor_type else None  # было "Professional Investor"
+            
             can_respond = bool(intro.request_expires_at and intro.request_expires_at > now)
-
+            
             data.append({
                 "id": str(intro.public_id),
-                "investor_name": getattr(inv, "organization_name", "Investor"),
-                "investor_type": inv_type_display,
+                "investor_name": inv.organization_name,
+                "investor_type": inv_type,
                 "message": intro.investor_message or "",
                 "status": intro.status,
                 "interested_at": intro.interested_at.isoformat() if intro.interested_at else None,

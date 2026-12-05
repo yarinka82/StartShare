@@ -365,6 +365,9 @@
       "privacy": "Daten & Datenschutz"
     },
     "profile": {
+      "typeOptional": "Investorentyp (optional)",
+      "typeHint": "Wählen Sie einen Typ oder lassen Sie das Feld leer",
+      "typeNone": "Nicht angegeben",
       "title": "Investorenprofil",
       "intro": "Diese Angaben sehen Startups, an die Sie eine Intro-Anfrage senden",
       "organization": "Organisation",
@@ -376,6 +379,9 @@
       "saved": "Profil gespeichert"
     },
     "mandate": {
+      "quickPick": "Schnellauswahl:",
+      "stagesOptional": "Finanzierungsphasen · leer = alle",
+      "stagesHint": "Wenn nichts ausgewählt ist, passen alle Phasen",
       "reset": "Änderungen verwerfen",
       "unsaved": "Es gibt ungespeicherte Änderungen",
       "notSavedYet": "Mandat noch nicht gespeichert",

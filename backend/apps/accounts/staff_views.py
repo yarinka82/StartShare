@@ -1,3 +1,4 @@
+from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import permissions, status
@@ -100,7 +101,16 @@ class StaffUsersListView(APIView):
 
     def get(self, request):
         role_filter = request.query_params.get("role")
-        users = User.objects.all().order_by("-created_at")
+        users = (
+            User.objects
+            .select_related("investor_profile")
+            .prefetch_related(Prefetch(
+                "investor_profile__mandates",
+                queryset=Mandate.objects.filter(is_current=True),
+                to_attr="current_mandates",
+            ))
+            .order_by("-created_at")
+        )
         if role_filter:
             users = users.filter(role=role_filter)
 
@@ -113,14 +123,14 @@ class StaffUsersListView(APIView):
                 "is_active": u.is_active,
                 "is_test": u.is_test,
                 "preferred_language": u.preferred_language,
-                "created_at": u.created_at.isoformat() if hasattr(u, "created_at") else None,
+                "created_at": u.created_at.isoformat() ,
                 "email_verified": bool(u.email_verified_at),
             }
             # Якщо це інвестор, додаємо інфо про профіль та діючий мандат
             inv_profile = getattr(u, "investor_profile", None)
             if inv_profile:
                 item["organization_name"] = inv_profile.organization_name
-                current_mandate = Mandate.objects.filter(investor_profile=inv_profile, is_current=True).first()
+                current_mandate = inv_profile.current_mandates[0] if inv_profile.current_mandates else None
                 if current_mandate:
                     item["mandate"] = {
                         "version": current_mandate.version,
@@ -130,7 +140,7 @@ class StaffUsersListView(APIView):
                     }
             data.append(item)
         log_access(request.user, table="users", action=Action.VIEW,
-                   purpose=Purpose.USER_LIST, ids=[u.id for u in users])
+                   purpose=Purpose.USER_LIST, ids=[item["id"] for item in data])
             
         return Response(data)
 

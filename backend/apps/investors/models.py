@@ -24,6 +24,8 @@ class InvestorProfile(models.Model):
     investor_type = models.ForeignKey(
         InvestorType,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="+",
     )
     country = models.ForeignKey(
@@ -74,7 +76,7 @@ class Mandate(models.Model):
     # ЕСЛИ ОНА ЕСТЬ в другом приложении — укажите точный путь, например: "analytics.CriterionSuggestion"
     
     sector_codes = models.JSONField(default=list)
-    stage_codes = models.JSONField(default=list)
+    stage_codes = models.JSONField(default=list, blank=True)
     country_codes = models.JSONField(default=list)
     business_model_codes = models.JSONField(default=list, blank=True)
     
@@ -105,8 +107,7 @@ class Mandate(models.Model):
         
         if not self.sector_codes:
             raise ValidationError({"sector_codes": "Выберите хотя бы один сектор."})
-        if not self.stage_codes:
-            raise ValidationError({"stage_codes": "Выберите хотя бы одну стадию."})
+
         if not self.country_codes:
             raise ValidationError({"country_codes": "Выберите хотя бы одну страну."})
         

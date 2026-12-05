@@ -39,8 +39,9 @@ class MandateSerializer(serializers.Serializer):
     )
     stage_codes = serializers.ListField(
         child=serializers.CharField(max_length=32),
-        allow_empty=False,
-        error_messages={"empty": "mandate_list_required", "required": "mandate_list_required"},
+        allow_empty=True,
+        required=False,
+        default=list,
     )
     country_codes = serializers.ListField(
         child=serializers.CharField(max_length=2),
@@ -67,9 +68,9 @@ class MandateSerializer(serializers.Serializer):
 
     def validate_sector_codes(self, v):
         return _validate_and_canonicalize(Sector, v, required=True)
-
+    
     def validate_stage_codes(self, v):
-        return _validate_and_canonicalize(Stage, v, required=True)
+        return _validate_and_canonicalize(Stage, v, required=False)
 
     def validate_country_codes(self, v):
         return _validate_and_canonicalize(Country, v, required=True)
@@ -122,7 +123,11 @@ class ConfirmStatusSerializer(serializers.Serializer):
 
 class InvestorProfileSerializer(serializers.ModelSerializer):
     investor_type = serializers.SlugRelatedField(
-        slug_field="code", queryset=InvestorType.objects.filter(is_active=True))
+        slug_field="code",
+        queryset=InvestorType.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+    )
     country = serializers.SlugRelatedField(
         slug_field="code", queryset=Country.objects.filter(is_active=True))
 

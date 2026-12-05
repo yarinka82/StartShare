@@ -363,6 +363,9 @@
     "tabDigest": "Current Digest (3–5 Teasers)",
     "emptyFeedAlert": "There are no new teasers for this week, or you have already reviewed all cards. The next digest will be generated on Monday at 08:00 once matching startups are available.",
     "profile": {
+      "typeOptional": "Investor type (optional)",
+      "typeNone": "Not specified",
+      "typeHint": "Choose a type or leave it empty",
       "title": "Investor profile",
       "intro": "Startups you send an intro request to will see this information",
       "organization": "Organization",
@@ -389,6 +392,9 @@
       "continue": "Continue to Mandate"
     },
     "mandate": {
+      "quickPick": "Quick pick:",
+      "stagesOptional": "Funding stages · empty = all",
+      "stagesHint": "If nothing is selected, all stages match",
       "reset": "Discard changes",
       "unsaved": "There are unsaved changes",
       "notSavedYet": "Mandate not saved yet",

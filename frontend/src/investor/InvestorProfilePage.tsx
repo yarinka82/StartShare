@@ -10,16 +10,23 @@ import { useUnsavedGuard } from "../components/UnsavedGuard";
 import { useInvestor } from "./InvestorProvider";
 
 const empty: InvestorProfileInput = {
-  organization_name: "", investor_type: "", country: "", contact_person_name: "", contact_email: "",
+  organization_name: "",
+    investor_type: "",
+    country: "",
+    contact_person_name: "",
+    contact_email: "",
 };
+
+const toForm = (p: InvestorProfileInput | null): InvestorProfileInput =>
+  p ? { ...p, investor_type: p.investor_type ?? "" } : empty;
 
 export default function InvestorProfilePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { dicts, profile, setProfile } = useInvestor();
   const [done, setDone] = useState(false);
-  const [form, setForm] = useState<InvestorProfileInput>(profile ?? empty);
-  const [baseline, setBaseline] = useState<InvestorProfileInput>(profile ?? empty);
+  const [form, setForm] = useState<InvestorProfileInput>(toForm(profile));
+  const [baseline, setBaseline] = useState<InvestorProfileInput>(toForm(profile));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ParsedError | null>(null);
   const [saved, setSaved] = useState(false);
@@ -39,16 +46,17 @@ export default function InvestorProfilePage() {
     t(`dict.${kind}.${o.code}`, { defaultValue: o.name });
 
   const isNew = profile === null;
-  const complete = Object.values(form).every((v) => v.trim() !== "");
+  const complete = [form.organization_name, form.country, form.contact_person_name, form.contact_email]
+  .every((v) => v.trim() !== "");
 
   async function save() {
     setBusy(true);
     setErr(null);
     try {
-      const res = await api.saveInvestorProfile(form);
+      const res = await api.saveInvestorProfile({ ...form, investor_type: form.investor_type || null });
       setProfile(res);
-      setBaseline(res);
-      setForm(res);
+      setBaseline(toForm(res));
+      setForm(toForm(res));
       setSaved(true);
       if (isNew) setDone(true);
     } catch (ex) {
@@ -77,15 +85,20 @@ export default function InvestorProfilePage() {
         error={!!fieldError("organization_name")} helperText={fieldError("organization_name")}
       />
 
-      <TextField
-        select required label={t("investor.profile.type", "Тип інвестора")}
-        value={form.investor_type} onChange={(e) => set("investor_type", e.target.value)}
-        error={!!fieldError("investor_type")} helperText={fieldError("investor_type")}
-      >
-        {dicts.investor_types.map((o) => (
-          <MenuItem key={o.code} value={o.code}>{label("investorTypes")(o)}</MenuItem>
-        ))}
-      </TextField>
+    <TextField
+      select
+      label={t("investor.profile.typeOptional", "Тип інвестора (необов'язково)")}
+      value={form.investor_type ?? ""}
+      onChange={(e) => set("investor_type", e.target.value)}
+      helperText={fieldError("investor_type") ?? t("investor.profile.typeHint", "Оберіть тип або залиште порожнім")}
+      error={!!fieldError("investor_type")}
+      slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+    >
+      <MenuItem value=""><em>{t("investor.profile.typeNone", "Не обрано")}</em></MenuItem>
+      {dicts.investor_types.map((o) => (
+        <MenuItem key={o.code} value={o.code}>{label("investorTypes")(o)}</MenuItem>
+      ))}
+    </TextField>
 
       <TextField
         select required label={t("investor.profile.country", "Країна")}

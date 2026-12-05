@@ -150,7 +150,7 @@ class MandateView(APIView):
             user=request.user,
             defaults={
                 "organization_name": getattr(request.user, "first_name", "") or "Individual Investor",
-                "investor_type": InvestorType.objects.first(),
+                "investor_type": None,
                 "country": Country.objects.first(),
                 "contact_person_name": getattr(request.user, "first_name", "") or request.user.email,
                 "contact_email": request.user.email,
