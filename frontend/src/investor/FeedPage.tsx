@@ -1,56 +1,152 @@
 import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
 import {
-  Alert, Box, Button,  Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
   Skeleton, Snackbar, Stack, TextField, Typography,
 } from "@mui/material";
-import { Navigate } from "react-router-dom";
-import { useInvestor } from "./InvestorProvider";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFeedSummary } from "./FeedContext";
+import {Link as RouterLink, Navigate, useSearchParams} from "react-router-dom";
 import { api } from "../api/client";
+import type { FeedCardDto, FeedFilters, FeedRespondInput, Option } from "../api/types";
 import BlindTeaserCard from "../components/BlindTeaserCard";
 import EmptyState from "../components/EmptyState";
 import { FOOTER_HEIGHT } from "../components/footerConfig";
 import MandateHistoryModal from "../components/MandateHistoryModal";
-import { useFeed } from "./FeedContext";
-import type { Dictionaries } from "../api/types";
-import i18n from "i18next";
-
-
+import { useInvestor } from "./InvestorProvider";
 
 type Toast = { severity: "success" | "error"; message: string } | null;
 
+const emptyFilters: FeedFilters = { sector: [], stage: [], country: [], onlyNew: false, onlyDigest: false };
+
+function useFeedList(filters: FeedFilters) {
+  const key = JSON.stringify(filters);
+  const [items, setItems] = useState<FeedCardDto[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMandate, setHasMandate] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const seq = useRef(0);   // отбрасывает ответы устаревших запросов при быстрой смене фильтров
+
+  const reload = useCallback(async () => {
+    const run = ++seq.current;
+    setLoading(true);
+    setError(false);
+    try {
+      const r = await api.getFeed(JSON.parse(key) as FeedFilters);
+      if (run !== seq.current) return;
+      setItems(r.items);
+      setNextCursor(r.next_cursor);
+      setHasMandate(r.has_mandate);
+    } catch {
+      if (run === seq.current) setError(true);
+    } finally {
+      if (run === seq.current) setLoading(false);
+    }
+  }, [key]);
+
+  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    const id = params.get("digest");
+    if (!id) return;
+    api.markDigestOpened(id).catch(() => {}).finally(() => {
+      params.delete("digest");
+      setParams(params, { replace: true });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    const run = seq.current;
+    setLoadingMore(true);
+    try {
+      const r = await api.getFeed(JSON.parse(key) as FeedFilters, nextCursor);
+      if (run !== seq.current) return;
+      setItems((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...r.items.filter((c) => !seen.has(c.id))];
+      });
+      setNextCursor(r.next_cursor);
+    } catch {
+      /* кнопку можно нажать ещё раз */
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [key, nextCursor, loadingMore]);
+
+  const removeCard = useCallback((id: string) => setItems((prev) => prev.filter((c) => c.id !== id)), []);
+
+  return { items, nextCursor, hasMandate, loading, loadingMore, error, reload, loadMore, removeCard };
+}
+
 export default function FeedPage() {
   const { t } = useTranslation();
-  const { profile } = useInvestor();
-  const { cards, loading, loadError, reload: loadFeed, removeCard } = useFeed();
-  const [dicts, setDicts] = useState<Dictionaries | null>(null);
+  const { state, dicts, profile } = useInvestor();
+  const mandate = state.mandate;
 
-  useEffect(() => {
-    void loadFeed();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.dictionaries()
-      .then((d) => { if (!cancelled) setDicts(d); })
-      .catch(() => {});  // причина необязательна, отказ работает и без списка
-    return () => { cancelled = true; };
-  }, [i18n.language]);
-
-  const reasons = dicts?.decline_reasons ?? [];
+  const [filters, setFilters] = useState<FeedFilters>(emptyFilters);
+  const { items, nextCursor, hasMandate, loading, loadingMore, error, reload, loadMore, removeCard } =
+    useFeedList(filters);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
-  
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [interestedModalOpen, setInterestedModalOpen] = useState(false);
-  const [activeCardId, setActiveCardId] = useState<number | null>(null);
   const [investorMessage, setInvestorMessage] = useState("");
-
   const [declineModalOpen, setDeclineModalOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
+  const { refreshSummary } = useFeedSummary();
+  // фильтры только сужают мандат: показываем значения из мандата (пустые стадии = все)
+  const narrow = (all: Option[], codes?: string[]) =>
+    codes && codes.length ? all.filter((o) => codes.includes(o.code)) : all;
+  const filterOptions = useMemo(() => ({
+    sector: narrow(dicts.sectors, mandate?.sector_codes),
+    stage: narrow(dicts.stages, mandate?.stage_codes),
+    country: narrow(dicts.countries, mandate?.country_codes),
+  }), [dicts, mandate]);
+
+  const optLabel = (kind: "sectors" | "stages" | "countries") => (o: Option) =>
+    t(`dict.${kind}.${o.code}`, { defaultValue: o.name });
+
+  const hasFilters =
+    filters.sector.length > 0 || filters.stage.length > 0 || filters.country.length > 0 ||
+    filters.onlyNew || filters.onlyDigest;
+
+  const renderFilter = (
+    name: "sector" | "stage" | "country", kind: "sectors" | "stages" | "countries", label: string,
+  ) => (
+    <TextField
+      select size="small" label={label} sx={{ minWidth: 170 }}
+      value={filters[name]}
+      onChange={(e) => {
+        const v = e.target.value as unknown;
+        setFilters((f) => ({ ...f, [name]: typeof v === "string" ? v.split(",") : (v as string[]) }));
+      }}
+      slotProps={{
+        select: {
+          multiple: true,
+          renderValue: (v) =>
+            (v as string[])
+              .map((c) => { const o = filterOptions[name].find((x) => x.code === c); return o ? optLabel(kind)(o) : c; })
+              .join(", "),
+        },
+      }}
+    >
+      {filterOptions[name].map((o) => (
+        <MenuItem key={o.code} value={o.code}>{optLabel(kind)(o)}</MenuItem>
+      ))}
+    </TextField>
+  );
+
+  const toggleChip = (key: "onlyNew" | "onlyDigest", text: string) => (
+    <Chip
+      label={text} onClick={() => setFilters((f) => ({ ...f, [key]: !f[key] }))}
+      aria-pressed={filters[key]}
+      color={filters[key] ? "primary" : "default"} variant={filters[key] ? "filled" : "outlined"}
+    />
+  );
 
   const failToast = (e: unknown) =>
     setToast({
@@ -58,130 +154,145 @@ export default function FeedPage() {
       message: (e as Error)?.message || t("matching.respondError", "Не вдалося надіслати відповідь. Спробуйте ще раз."),
     });
 
-  const handleInterestedClick = (id: string) => {
-    const card = cards.find((c) => c.id === id);
-    if (!card) return;
-    setActiveCardId(card.card_id);
-    setInvestorMessage("");
-    setInterestedModalOpen(true);
-  };
-
-  const handleConfirmInterested = async () => {
-    if (!activeCardId || busy) return;
+  async function respond(body: FeedRespondInput, success: string, close: () => void) {
+    if (!activeId || busy) return;
     setBusy(true);
     try {
-      await api.respondToCard({
-        card_id: activeCardId,
-        action: "interested",
-        investor_message: investorMessage.trim() || undefined,
-      });
-      removeCard(activeCardId);
-      setInterestedModalOpen(false);
-      setActiveCardId(null);
-      setToast({ severity: "success", message: t("matching.interestSent", "Запит надіслано стартапу.") });
+      await api.respondToFeedCard(activeId, body);
+      removeCard(activeId);
+      void refreshSummary();
+      close();
+      setActiveId(null);
+      setToast({ severity: "success", message: success });
     } catch (e) {
-      if ((e as { status?: number })?.status === 409) {
-        removeCard(activeCardId);          // the server already has an answer for this card
-        setInterestedModalOpen(false);
-        setActiveCardId(null);
+      const st = (e as { status?: number })?.status;
+      if (st === 409 || st === 404) {
+        removeCard(activeId);
+        void refreshSummary();
+        close();
+        setActiveId(null);
+        setToast({ severity: "error", message: t("matching.cardStale", "Картка вже неактуальна. Список оновлено.") });
+      } else {
+        failToast(e);
       }
-      failToast(e);
     } finally {
       setBusy(false);
     }
-  };
+  }
 
+  const handleInterestedClick = (id: string) => {
+    setActiveId(id);
+    setInvestorMessage("");
+    setInterestedModalOpen(true);
+  };
   const handleDeclineClick = (id: string) => {
-    const card = cards.find((c) => c.id === id);
-    if (!card) return;
-    setActiveCardId(card.card_id);
+    setActiveId(id);
     setDeclineReason("");
     setDeclineModalOpen(true);
   };
 
-  const handleConfirmDecline = async () => {
-    if (!activeCardId || busy) return;
-    setBusy(true);
-    try {
-      await api.respondToCard({
-        card_id: activeCardId,
-        action: "declined",
-        decline_reason: declineReason || undefined });
-
-      removeCard(activeCardId);
-      setDeclineModalOpen(false);
-      setActiveCardId(null);
-      setToast({ severity: "success", message: t("matching.declineSent", "Проєкт відхилено.") });
-    } catch (e) {
-      if ((e as { status?: number })?.status === 409) {
-        removeCard(activeCardId);          // the server already has an answer for this card
-        setDeclineModalOpen(false);
-        setActiveCardId(null);
-      }
-      failToast(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-    if (!profile) return <Navigate to="/investor/profile" replace />;
+  if (!profile) return <Navigate to="/investor/profile" replace />;
 
   return (
-<Stack spacing={3}>
-      {/* ШАПКА З ЛІВИМ ВИРІВНЮВАННЯМ УСІХ ЕЛЕМЕНТІВ */}
+    <Stack spacing={3}>
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 800, color: "#0b2142" }}>
           {t("investor.cabinetTitle", "Кабінет інвестора")}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {t("investor.cabinetSubtitle", "Щотижневі підбірки 3–5 сліпих тизерів за вашим мандатом.")}
+          {t("investor.feedSubtitle", "Усі стартапи, що підходять під ваш мандат. Найкращі збіги тижня приходять у дайджесті щопонеділка.")}
         </Typography>
-
       </Box>
+
+      {hasMandate && (
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+          {renderFilter("sector", "sectors", t("investor.mandate.sectors", "Сектори"))}
+          {renderFilter("stage", "stages", t("investor.mandate.stages", "Стадії"))}
+          {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
+          {toggleChip("onlyNew", t("investor.feed.new"))}
+          {toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
+          {hasFilters && (
+            <Button size="small" onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
+              {t("investor.feed.resetFilters", "Скинути фільтри")}
+            </Button>
+          )}
+        </Stack>
+      )}
 
       <Box sx={{ maxWidth: 720 }}>
         {loading ? (
           <Stack spacing={3}>
             {[0, 1].map((i) => <Skeleton key={i} variant="rounded" height={240} sx={{ borderRadius: 3 }} />)}
           </Stack>
-        ) : loadError ? (
+        ) : error ? (
           <Alert
             severity="error"
-            action={<Button color="inherit" size="small" onClick={() => void loadFeed()}>{t("common.tryAgain", "Повторити")}</Button>}
+            action={<Button color="inherit" size="small" onClick={() => void reload()}>{t("common.tryAgain", "Повторити")}</Button>}
           >
-            {t("investor.feedLoadError", "Не вдалося завантажити дайджест.")}
+            {t("investor.feedLoadError", "Не вдалося завантажити стрічку.")}
           </Alert>
-        ) : cards.length === 0 ? (
-          <EmptyState
-            icon={<DynamicFeedOutlinedIcon />}
-            title={t("investor.emptyFeedTitle", "Нових тизерів поки немає")}
-            text={t(
-              "investor.emptyFeedAlert",
-              "На цьому тижні немає нових тизерів або ви вже переглянули всі картки. Новий дайджест буде сформовано в понеділок о 08:00 (якщо буде від 3 до 5 відповідних проєктів).",
+        ) : !hasMandate ? (
+          <Alert
+            severity="info"
+            action={<Button color="inherit" size="small" component={RouterLink} to="/investor">{t("investor.editMandateBtn", "Налаштувати мандат")}</Button>}
+          >
+            {t("investor.feed.noMandate", "Спочатку збережіть мандат: за ним ми підбираємо стартапи.")}
+          </Alert>
+        ) : items.length === 0 && !nextCursor ? (
+          <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+            <EmptyState
+              icon={<DynamicFeedOutlinedIcon />}
+              title={hasFilters
+                ? t("investor.feed.emptyFilteredTitle", "За цими фільтрами нічого не знайдено")
+                : t("investor.emptyFeedTitle", "Нових тизерів поки немає")}
+              text={hasFilters
+                ? t("investor.feed.emptyFilteredText", "Спробуйте зняти частину фільтрів.")
+                : t("investor.feed.emptyText", "Поки що немає стартапів, що підходять під ваш мандат. Нові з'являються одразу після публікації, а найкращі збіги тижня приходять у дайджесті щопонеділка.")}
+            />
+            {hasFilters && (
+              <Button onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
+                {t("investor.feed.resetFilters", "Скинути фільтри")}
+              </Button>
             )}
-          />
+          </Stack>
         ) : (
           <Stack spacing={3}>
-            {cards.map((card) => (
-              <BlindTeaserCard
-                key={card.id}
-                id={card.id}
-                sector={card.sector}
-                stage={card.stage}
-                country={card.country}
-                targetAmountEur={card.target_amount}
-                mrrEur={card.mrr}
-                teamSize={card.team_size}
-                headline={card.headline}
-                problemSolution={card.problem_solution}
-                teamSummary={card.team_summary}
-                matchReasons={card.match_reasons ?? []}
-                onInterested={handleInterestedClick}
-                onDecline={handleDeclineClick}
-              />
+            {items.map((card) => (
+              <Box key={card.id}>
+                {(card.in_digest || card.is_new) && (
+                  <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                    {card.in_digest && (
+                      <Chip size="small" color="primary" variant="outlined"
+                        label={t("investor.feed.inDigest", "У дайджесті цього тижня")} />
+                    )}
+                    {card.is_new && <Chip size="small" color="success" label={t("investor.feed.new", "Нове")} />}
+                  </Stack>
+                )}
+                <BlindTeaserCard
+                  id={card.id}
+                  sector={card.sector}
+                  stage={card.stage}
+                  country={card.country}
+                  targetAmountEur={card.target_amount}
+                  mrrEur={card.mrr}
+                  teamSize={card.team_size}
+                  headline={card.headline}
+                  problemSolution={card.problem_solution}
+                  teamSummary={card.team_summary}
+                  matchReasons={card.match_reasons ?? []}
+                  onInterested={handleInterestedClick}
+                  onDecline={handleDeclineClick}
+                />
+              </Box>
             ))}
+            {nextCursor && (
+              <Button variant="outlined" onClick={() => void loadMore()} disabled={loadingMore}
+                sx={{ textTransform: "none", alignSelf: "center" }}>
+                {t("investor.feed.showMore", "Показати ще")}
+              </Button>
+            )}
           </Stack>
         )}
-
       </Box>
 
       {/* Діалог «Цікаво» */}
@@ -191,10 +302,8 @@ export default function FeedPage() {
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t(
-              "matching.interestedModalHint",
-              "Стартап отримає запит з назвою вашого фонду. Ви можете додати коротке персональне повідомлення (опціонально):",
-            )}
+            {t("matching.interestedModalHint",
+              "Стартап отримає запит з назвою вашого фонду. Ви можете додати коротке персональне повідомлення (опціонально):")}
           </Typography>
           <TextField
             fullWidth multiline rows={3}
@@ -208,7 +317,14 @@ export default function FeedPage() {
           <Button onClick={() => setInterestedModalOpen(false)} color="inherit" disabled={busy}>
             {t("common.cancel", "Скасувати")}
           </Button>
-          <Button variant="contained" onClick={handleConfirmInterested} disabled={busy}>
+          <Button
+            variant="contained" disabled={busy}
+            onClick={() => void respond(
+              { action: "interested", investor_message: investorMessage.trim() || undefined },
+              t("matching.interestSent", "Запит надіслано стартапу."),
+              () => setInterestedModalOpen(false),
+            )}
+          >
             {t("matching.sendInterestBtn", "Надіслати запит на інтро")}
           </Button>
         </DialogActions>
@@ -221,28 +337,33 @@ export default function FeedPage() {
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t("matching.declineHint", "Цей зворотний зв'язок допоможе оптимізувати наступні щотижневі дайджести.")}
+            {t("matching.declineHint", "Цей зворотний зв'язок допоможе оптимізувати наступні підбірки.")}
           </Typography>
-            <TextField
-              select fullWidth size="small"
-              label={t("matching.reasonLabel", "Reason (optional)")}
-              value={declineReason}
-              onChange={(e) => setDeclineReason(e.target.value)}
-              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-            >
-              <MenuItem value="">
-                <em>{t("matching.pleaseChoose")}</em>
-              </MenuItem>
-              {reasons.map((r) => (
-                <MenuItem key={r.code} value={r.code}>{r.name}</MenuItem>
-              ))}
-            </TextField>
+          <TextField
+            select fullWidth size="small"
+            label={t("matching.reasonLabel", "Reason (optional)")}
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          >
+            <MenuItem value=""><em>{t("matching.pleaseChoose", "Bitte wählen")}</em></MenuItem>
+            {(dicts.decline_reasons ?? []).map((r) => (
+              <MenuItem key={r.code} value={r.code}>{r.name}</MenuItem>
+            ))}
+          </TextField>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setDeclineModalOpen(false)} color="inherit" disabled={busy}>
             {t("common.cancel", "Скасувати")}
           </Button>
-          <Button onClick={handleConfirmDecline} variant="contained" color="error" disabled={busy}>
+          <Button
+            variant="contained" color="error" disabled={busy}
+            onClick={() => void respond(
+              { action: "declined", decline_reason: declineReason || undefined },
+              t("matching.declineSent", "Проєкт відхилено."),
+              () => setDeclineModalOpen(false),
+            )}
+          >
             {t("matching.declineBtn", "Відхилити проєкт")}
           </Button>
         </DialogActions>
@@ -251,9 +372,7 @@ export default function FeedPage() {
       <MandateHistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
       <Snackbar
-        open={!!toast}
-        autoHideDuration={3500}
-        onClose={() => setToast(null)}
+        open={!!toast} autoHideDuration={3500} onClose={() => setToast(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 } }}
       >

@@ -145,3 +145,17 @@ export interface StartupIntroDto {
   expires_at: string;
 }
 
+export type FeedCardDto = {
+  id: string; sector: string; stage: string; country: string;
+  target_amount: number; mrr: number | null; team_size: number | null;
+  headline: string; problem_solution: string; team_summary: string;
+  match_reasons: string[]; is_new: boolean; in_digest: boolean; went_live_at: string | null;
+};
+
+export type FeedPageDto = { items: FeedCardDto[]; next_cursor: string | null; has_mandate: boolean };
+
+export type FeedFilters = { sector: string[];
+  stage: string[]; country: string[]; onlyNew: boolean; onlyDigest: boolean };
+
+export type FeedRespondInput = { action: "interested" | "declined";
+  investor_message?: string; decline_reason?: string };

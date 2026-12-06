@@ -1,21 +1,38 @@
-from django.utils import timezone
-from django.db import transaction
-from rest_framework import status
-from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.views import APIView
 from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from rest_framework import status
+from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import LegalDocument, LegalDocumentCode, UserConsent
 from apps.analytics.events import track
-from apps.analytics.models import EventName, Event
+from apps.analytics.models import EventName
 from apps.investors.services.intro_emails import send_intro_request_to_startup
-from common.models import InvestorType, Country, DeclineReason
-from .models import InvestorProfile, Mandate, MandateSource, Digest, DigestCard, Introduction
+from apps.investors.services.mandate import _card_dto, _current_mandate
+from apps.investors.services.matching import (
+    PAGE_SIZE,
+    FeedFilters,
+    candidates_qs,
+    ensure_introduction,
+    get_feed_page,
+)
+from common.models import Country, DeclineReason
+
+from .models import Digest, DigestCard, Introduction, InvestorProfile, Mandate, MandateSource
 from .permissions import IsConfirmedInvestor, IsVerifiedInvestor, is_status_confirmed
-from .serializers import ConfirmStatusSerializer, MandateOutSerializer, MandateSerializer, InvestorProfileSerializer
-from .services.intro_state_machine import transition_introduction
-from  apps.investors.tasks import build_first_digest
+from .serializers import (
+    ConfirmStatusSerializer,
+    InvestorProfileSerializer,
+    MandateOutSerializer,
+    MandateSerializer,
+    RespondSerializer,
+)
+from .services import intros as intro_service
+from .services.intro_state_machine import InvalidTransition, transition_introduction
 from .validators import validate_investor_message
 
 # Актуальный список полей новой модели
@@ -177,8 +194,7 @@ class MandateView(APIView):
                     **data,
                 )
                 track(EventName.MANDATE_SAVED, request.user, **after)
-                # the first digest does not wait for Monday; a broker failure is logged, not a 500
-                transaction.on_commit(lambda: build_first_digest.delay(profile.pk), robust=True)
+
                 return Response(MandateOutSerializer(mandate).data, status=status.HTTP_201_CREATED)
 
             # 2. ПРОВЕРКА ИЗМЕНЕНИЙ
@@ -237,63 +253,85 @@ class MandateHistoryView(APIView):
 
 
 class InvestorFeedView(APIView):
-    """Повертає картки поточного тижневого дайджесту для інвестора."""
+    """GET /api/investor/feed/?sector=&stage=&country=&only_new=1&only_digest=1&cursor=&limit="""
     permission_classes = [IsConfirmedInvestor]
 
     def get(self, request):
-        inv_profile = request.user.investor_profile
-        # Беремо останній надісланий дайджест
-        digest = Digest.objects.filter(investor_profile=inv_profile).order_by("-period_start").first()
-        if not digest:
-            return Response([])
+        mandate = _current_mandate(request.user.investor_profile)
+        if mandate is None:
+            return Response({"items": [], "next_cursor": None, "has_mandate": False})
 
-        # Фіксуємо перше відкриття в кабінеті (для аналітики за ТЗ)
-        if not digest.first_opened_at:
-            digest.first_opened_at = timezone.now()
-            digest.first_open_channel = Digest.Channel.CABINET
-            digest.save(update_fields=["first_opened_at", "first_open_channel"])
-
-        cards = (
-            digest.cards.filter(introduction__status=Introduction.Status.SUGGESTED)
-            .select_related(
-                "introduction__startup_profile__country",
-                "introduction__startup_profile__sector",
-                "introduction__startup_profile__stage",
-                "introduction__teaser",
-            )
-            .prefetch_related("introduction__teaser__fields")
-            .order_by("position")
+        q = request.query_params
+        filters = FeedFilters(
+            sectors=q.getlist("sector"),
+            stages=q.getlist("stage"),
+            countries=q.getlist("country"),
+            only_new=q.get("only_new") == "1",
+            only_digest=q.get("only_digest") == "1",
         )
+        try:
+            limit = max(1, min(int(q.get("limit", PAGE_SIZE)), 20))
+        except ValueError:
+            limit = PAGE_SIZE
 
-        data = []
-        for c in cards:
-            sp = c.introduction.startup_profile
-            teaser = c.introduction.teaser
+        try:
+            page = get_feed_page(mandate, filters, cursor=q.get("cursor"), limit=limit)
+        except (ValueError, UnicodeDecodeError):       # битый cursor
+            return Response({"detail": "invalid_cursor"}, status=status.HTTP_400_BAD_REQUEST)
 
-            teaser_content = {
-                field.field_name: field.final_text or field.ai_text or ""
-                for field in teaser.fields.all()
-            }
-            data.append({
-                "id": str(c.introduction.public_id),
-                "card_id": c.id,
-                "position": c.position,
-                "sector": sp.sector.code if sp.sector else "",
-                "stage": sp.stage.code if sp.stage else "",
-                "country": sp.country_id or "",  # код ISO (DE, AT, ...), перевод на фронті
-                "target_amount": int(sp.round_amount_eur or 0),
-                "mrr": int(sp.mrr_eur) if sp.mrr_eur else None,
-                "team_size": sp.team_size,
+        return Response({
+            "items": [_card_dto(mandate, sp) for sp in page.items],
+            "next_cursor": page.next_cursor,
+            "has_mandate": True,
+        })
 
-                "headline": teaser_content.get("headline", ""),
-                "problem_solution": f"{teaser_content.get('problem', '')} {teaser_content.get('solution', '')}".strip(),
-                "team_summary": teaser_content.get("team", ""),
 
-                "match_reasons": c.match_reason_codes,
-                "action": c.introduction.status,
-            })
 
-        return Response(data)
+class FeedRespondView(APIView):
+    """POST /api/investor/feed/<startup_public_id>/respond/"""
+    permission_classes = [IsConfirmedInvestor]
+
+    def post(self, request, startup_public_id):
+        s = RespondSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+
+        inv_profile = request.user.investor_profile
+        mandate = _current_mandate(inv_profile)
+        if mandate is None:
+            return Response({"detail": "mandate_required"}, status=status.HTTP_409_CONFLICT)
+
+        # Отвечать можно только тому, кто сейчас в пуле инвестора
+        startup = candidates_qs(mandate).filter(public_id=startup_public_id).first()
+        if startup is None:
+            return Response({"detail": "not_in_feed"}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            with transaction.atomic():
+                intro = ensure_introduction(mandate, startup)
+                if d["action"] == "interested":
+                    intro_service.interest(
+                        intro.pk, message=d.get("investor_message", ""), user=request.user)
+                else:
+                    intro_service.decline_by_investor(
+                        intro.pk, decline_reason=d.get("decline_reason"), user=request.user)
+        except InvalidTransition:
+            return Response({"detail": "already_answered"}, status=status.HTTP_409_CONFLICT)
+
+        return Response({"id": str(startup_public_id), "action": d["action"]})
+
+
+
+class FeedSummaryView(APIView):
+    """GET /api/investor/feed/summary/ — числа для бейджа в меню."""
+    permission_classes = [IsConfirmedInvestor]
+
+    def get(self, request):
+        mandate = _current_mandate(request.user.investor_profile)
+        if mandate is None:
+            return Response({"total": 0, "new": 0})
+        qs = candidates_qs(mandate)
+        return Response({"total": qs.count(), "new": qs.filter(is_new=True).count()})
 
 
 
@@ -389,4 +427,22 @@ class InvestorProfileView(APIView):
         ser.is_valid(raise_exception=True)
         ser.save(user=request.user)
         return Response(ser.data)
+    
+
+    
+class DigestOpenedView(APIView):
+    """POST /api/investor/digests/<public_id>/opened/ — первое открытие из письма."""
+    permission_classes = [IsConfirmedInvestor]
+
+    def post(self, request, public_id):
+        updated = Digest.objects.filter(
+            public_id=public_id,
+            investor_profile=request.user.investor_profile,   # только свой дайджест
+            first_opened_at__isnull=True,                      # записываем один раз
+        ).update(first_opened_at=timezone.now(), first_open_channel=Digest.Channel.EMAIL)
+        if not updated and not Digest.objects.filter(
+            public_id=public_id, investor_profile=request.user.investor_profile
+        ).exists():
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)
     

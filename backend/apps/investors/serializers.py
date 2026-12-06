@@ -135,6 +135,17 @@ class InvestorProfileSerializer(serializers.ModelSerializer):
         model = InvestorProfile
         fields = ["organization_name", "investor_type", "country",
                   "contact_person_name", "contact_email"]
+        
+        
+        
+class RespondSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["interested", "declined"])
+    investor_message = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    decline_reason = serializers.SlugRelatedField(
+        slug_field="code",
+        queryset=DeclineReason.objects.filter(is_active=True),
+        required=False, allow_null=True,
+    )
 
 
 

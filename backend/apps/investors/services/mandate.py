@@ -4,6 +4,7 @@ from django.db import transaction
 
 from apps.analytics.models import Event, EventName
 from apps.investors.models import Mandate, InvestorProfile
+from apps.investors.services.matching import build_reason_codes
 
 
 def save_or_update_mandate(investor_profile: InvestorProfile, data: dict, source="manual") -> tuple[Mandate, bool]:
@@ -70,4 +71,28 @@ def save_or_update_mandate(investor_profile: InvestorProfile, data: dict, source
         except Exception:
             pass
 
-        return new_mandate, True
+
+
+def _current_mandate(inv_profile):
+    return Mandate.objects.filter(investor_profile=inv_profile, is_current=True).first()
+
+
+def _card_dto(mandate, sp):
+    teaser = sp.current_teasers[0]
+    content = {f.field_name: f.final_text or f.ai_text or "" for f in teaser.fields.all()}
+    return {
+        "id": str(sp.public_id),
+        "sector": sp.sector.code if sp.sector else "",
+        "stage": sp.stage.code if sp.stage else "",
+        "country": sp.country_id or "",
+        "target_amount": int(sp.round_amount_eur or 0),
+        "mrr": int(sp.mrr_eur) if sp.mrr_eur else None,
+        "team_size": sp.team_size,
+        "headline": content.get("headline", ""),
+        "problem_solution": f"{content.get('problem', '')} {content.get('solution', '')}".strip(),
+        "team_summary": content.get("team", ""),
+        "match_reasons": build_reason_codes(mandate, sp),
+        "is_new": sp.is_new,
+        "in_digest": sp.in_digest,
+        "went_live_at": sp.went_live_at.isoformat() if sp.went_live_at else None,
+    }

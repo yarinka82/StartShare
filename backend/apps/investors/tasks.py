@@ -1,7 +1,7 @@
 from datetime import timedelta
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.utils import timezone
 from celery import shared_task
 
@@ -11,7 +11,8 @@ from apps.investors.services import intros
 from apps.investors.services.intro_emails import get_active_legal_text, MissingLegalTextError, \
     send_intro_reminder_to_startup
 from apps.investors.services.intro_state_machine import transition_introduction
-from apps.investors.services.matching import find_matches_for_mandate
+from apps.investors.services.matching import build_reason_codes, ensure_introduction, \
+    pick_digest
 from apps.investors.services.emails import send_digest_email
 
 import logging
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def build_digest_for_mandate(mandate, *, now=None):
-    """One investor: returns the new Digest, or None if nothing to send."""
+    """One investor: returns the new Digest, or None if there is nothing to send."""
     now = now or timezone.now()
     today = timezone.localdate(now)
     monday = today - timedelta(days=today.weekday())
@@ -30,35 +31,30 @@ def build_digest_for_mandate(mandate, *, now=None):
         return None
 
     cfg = PlatformConfig.get_solo()
-    matches = find_matches_for_mandate(mandate, limit=cfg.max_digest_cards)
-    if len(matches) < cfg.min_digest_cards:
+    startups = pick_digest(mandate, limit=cfg.max_digest_cards)   # топ из общего пула
+    if not startups:                                              # нет карточек: письмо не шлём
         return None
 
-    with transaction.atomic():
-        digest = Digest.objects.create(
-            investor_profile=inv_profile, period_start=monday, card_count=len(matches),
-        )
-        for position, match in enumerate(matches, start=1):
-            intro, _ = Introduction.objects.get_or_create(
-                investor_profile=inv_profile,
-                startup_profile=match["startup"],
-                defaults={
-                    "status": Introduction.Status.SUGGESTED,
-                    "teaser": match["teaser"],
-                    "mandate": mandate,
-                    "suggested_at": now,
-                },
+    try:
+        with transaction.atomic():
+            digest = Digest.objects.create(
+                investor_profile=inv_profile, period_start=monday, card_count=len(startups),
             )
-            DigestCard.objects.create(
-                digest=digest, introduction=intro, position=position,
-                match_reason_codes=match["match_reason_codes"],
-                soft_match_count=match["soft_match_count"],
-                profile_age_days=match["profile_age_days"],
+            for position, sp in enumerate(startups, start=1):
+                DigestCard.objects.create(
+                    digest=digest,
+                    introduction=ensure_introduction(mandate, sp),
+                    position=position,
+                    match_reason_codes=build_reason_codes(mandate, sp),
+                    soft_match_count=sp.soft_match_count,
+                    profile_age_days=(now - sp.went_live_at).days,
+                )
+            # a mail failure must not break the digest (or the loop over other investors)
+            transaction.on_commit(
+                lambda: send_digest_email(inv_profile.user, digest), robust=True,
             )
-        # a mail failure must not break the digest (or the loop over other investors)
-        transaction.on_commit(
-            lambda: send_digest_email(inv_profile.user, digest), robust=True,
-        )
+    except IntegrityError:           # параллельный запуск уже создал дайджест этой недели
+        return None
     return digest
 
 
@@ -81,22 +77,22 @@ def generate_weekly_digests():
 
 
 
-@shared_task
-def build_first_digest(investor_profile_id: int):
-    """Right after the first mandate save: do not make a new investor wait until Monday."""
-    mandate = (
-        Mandate.objects.select_related("investor_profile", "investor_profile__user")
-        .filter(investor_profile_id=investor_profile_id, is_current=True)
-        .first()
-    )
-    if mandate is None:
-        return "no current mandate"
-    try:
-        digest = build_digest_for_mandate(mandate)
-    except Exception:
-        logger.exception("First digest failed for investor_profile=%s", investor_profile_id)
-        return "failed"
-    return f"digest {digest.pk}" if digest else "nothing to send"
+# @shared_task
+# def build_first_digest(investor_profile_id: int):
+#     """Right after the first mandate save: do not make a new investor wait until Monday."""
+#     mandate = (
+#         Mandate.objects.select_related("investor_profile", "investor_profile__user")
+#         .filter(investor_profile_id=investor_profile_id, is_current=True)
+#         .first()
+#     )
+#     if mandate is None:
+#         return "no current mandate"
+#     try:
+#         digest = build_digest_for_mandate(mandate)
+#     except Exception:
+#         logger.exception("First digest failed for investor_profile=%s", investor_profile_id)
+#         return "failed"
+#     return f"digest {digest.pk}" if digest else "nothing to send"
 
 
 

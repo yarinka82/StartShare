@@ -1,54 +1,31 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api/client";
-import type { DigestCardDto } from "../api/types";
 
-type FeedContextValue = {
-  /** cards that still wait for an answer */
-  cards: DigestCardDto[];
-  loading: boolean;
-  loadError: boolean;
-  reload: () => Promise<void>;
-  removeCard: (cardId: number) => void;
-};
+type Summary = { total: number; new: number };
+type Ctx = { summary: Summary; refreshSummary: () => Promise<void> };
 
-const FeedContext = createContext<FeedContextValue | null>(null);
+const FeedCtx = createContext<Ctx | null>(null);
 
-export function useFeed(): FeedContextValue {
-  const ctx = useContext(FeedContext);
-  if (!ctx) throw new Error("useFeed must be used inside <FeedProvider>");
-  return ctx;
-}
-
-/** Shared between the feed page and the sidebar badge. Mounted only after the investor status is confirmed. */
+/** Only the counters for the menu badge; the feed itself is loaded by FeedPage. */
 export function FeedProvider({ children }: { children: ReactNode }) {
-  const [cards, setCards] = useState<DigestCardDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [summary, setSummary] = useState<Summary>({ total: 0, new: 0 });
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
+  const refreshSummary = useCallback(async () => {
     try {
-      const data = await api.getInvestorFeed();
-      setCards(
-        data.filter((c) => !c.action || c.action === "none" || c.action.toUpperCase() === "SUGGESTED"),
-      );
+      setSummary(await api.getFeedSummary());
     } catch {
-      setLoadError(true);
-    } finally {
-      setLoading(false);
+      /* the badge is not critical */
     }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { void refreshSummary(); }, [refreshSummary]);
 
-  const removeCard = useCallback((cardId: number) => {
-    setCards((prev) => prev.filter((c) => c.card_id !== cardId));
-  }, []);
+  const value = useMemo(() => ({ summary, refreshSummary }), [summary, refreshSummary]);
+  return <FeedCtx.Provider value={value}>{children}</FeedCtx.Provider>;
+}
 
-  const value = useMemo(
-    () => ({ cards, loading, loadError, reload, removeCard }),
-    [cards, loading, loadError, reload, removeCard],
-  );
-  return <FeedContext.Provider value={value}>{children}</FeedContext.Provider>;
+export function useFeedSummary(): Ctx {
+  const ctx = useContext(FeedCtx);
+  if (!ctx) throw new Error("useFeedSummary must be used inside FeedProvider");
+  return ctx;
 }

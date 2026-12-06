@@ -62,7 +62,7 @@
   },
   "nav": {
     "staffPanel": "Admin-Bereich",
-    "digest": "Digest",
+    "feed": "Feed",
     "mandate": "Mandat",
     "profile": "Mein Profil",
     "logout": "Abmelden",
@@ -336,6 +336,7 @@
     }
   },
   "investor": {
+    "feedSubtitle": "Alle Startups, die zu Ihrem Mandat passen. Die besten Übereinstimmungen der Woche kommen jeden Montag im Digest.",
     "selectAll": "Alle auswählen",
     "clear": "Zurücksetzen",
     "title": "Willkommen",
@@ -356,6 +357,17 @@
       "translationNote": "",
       "translation": "",
       "continue": "Weiter zum Mandat"
+    },
+    "feed": {
+      "new": "Neu",
+      "newBadge": "Neu",
+      "inDigest": "Im Digest dieser Woche",
+      "resetFilters": "Filter zurücksetzen",
+      "noMandate": "Speichern Sie zuerst Ihr Mandat – danach werden Startups ausgewählt.",
+      "emptyFilteredTitle": "Mit diesen Filtern wurde nichts gefunden",
+      "emptyFilteredText": "Versuchen Sie, einige Filter zu entfernen.",
+      "emptyText": "Es gibt noch keine Startups, die zu Ihrem Mandat passen. Neue erscheinen direkt nach der Veröffentlichung, und die besten Übereinstimmungen der Woche kommen jeden Montag im Digest.",
+      "showMore": "Mehr anzeigen"
     },
     "nav": {
       "status": "Statusbestätigung",

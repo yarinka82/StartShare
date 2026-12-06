@@ -2,7 +2,7 @@ import i18n from "../i18n";
 import type {
   Deck,
   Dictionaries,
-  DigestCardDto, InvestorProfile, InvestorProfileInput,
+  FeedFilters, FeedPageDto, FeedRespondInput, InvestorProfile, InvestorProfileInput,
   InvestorState,
   LegalDocItem,
   Mandate, MandateHistoryDto,
@@ -134,7 +134,6 @@ export const api = {
   // investorProfile: () => request<InvestorProfile | null>("/api/investor/profile/"),
   saveInvestorProfile: (body: InvestorProfileInput) =>
     request<InvestorProfile>("/api/investor/profile/", "PUT", body),
-  getInvestorFeed: () => request<DigestCardDto[]>("/api/investor/feed/"),
 
   submitReport: (startupPublicId: string, data: ReportPayload) =>
     request<{ status: string; report_id: string }>(
@@ -160,6 +159,30 @@ export const api = {
       "POST",
       { action }
     ),
+
+  getFeedSummary: () =>
+    request<{ total: number; new: number }>("/api/investor/feed/summary/"),
+
+  getFeed: (f: FeedFilters, cursor?: string | null) => {
+      const p = new URLSearchParams();
+      f.sector.forEach((v) => p.append("sector", v));
+      f.stage.forEach((v) => p.append("stage", v));
+      f.country.forEach((v) => p.append("country", v));
+      if (f.onlyNew) p.set("only_new", "1");
+      if (f.onlyDigest) p.set("only_digest", "1");
+      if (cursor) p.set("cursor", cursor);
+      p.set("limit", "10");
+      return request<FeedPageDto>(`/api/investor/feed/?${p.toString()}`);
+    },
+    markDigestOpened: (id: string) =>
+    request<void>(`/api/investor/digests/${id}/opened/`, "POST", {}),
+  
+    respondToFeedCard: (id: string, body: FeedRespondInput) =>
+      request<{ id: string; action: string }>(
+        `/api/investor/feed/${id}/respond/`,
+        "POST",
+        body
+      ),
 
 };
 

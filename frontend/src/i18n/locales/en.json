@@ -62,7 +62,7 @@
   },
   "nav": {
     "staffPanel": "Admin Area",
-    "digest": "Digest",
+    "feed": "Feed",
     "mandate": "Mandate",
     "profile": "My Profile",
     "logout": "Log out",
@@ -348,6 +348,7 @@
     }
   },
   "investor": {
+    "feedSubtitle": "All startups matching your mandate. The best matches of the week arrive in the digest every Monday.",
     "selectAll": "Select all",
     "clear": "Reset",
     "title": "Welcome",
@@ -383,7 +384,6 @@
       "profile": "Investor profile",
       "privacy": "Data & Privacy"
     },
-
     "status": {
       "title": "Investor Status Confirmation",
       "intro": "Before continuing, please confirm that you are acting as a professional investor.",
@@ -425,6 +425,17 @@
       "lastSaved": "Last saved: {{date}}"
     }
   },
+    "feed": {
+      "new": "New",
+      "newBadge": "New",
+      "inDigest": "In this week's digest",
+      "resetFilters": "Reset filters",
+      "noMandate": "Save your mandate first — we match startups against it.",
+      "emptyFilteredTitle": "Nothing matches these filters",
+      "emptyFilteredText": "Try removing some filters.",
+      "emptyText": "There are no startups matching your mandate yet. New ones appear right after publication, and the best matches of the week arrive in the digest every Monday.",
+      "showMore": "Show more"
+    },
   "matching": {
     "tags": {
       "sector": "Industry",
@@ -449,6 +460,7 @@
       "metrics": "Insufficient metrics / traction",
       "other": "Other"
     },
+    "pleaseChoose": "Please choose",
     "whyYouSeeThis": "This matches your mandate:",
     "respondError": "Could not send the response. Please try again.",
     "interestSent": "Request sent to the startup.",
@@ -460,7 +472,6 @@
     "declineTitle": "Why doesn't this startup fit?",
     "declineHint": "Your feedback helps optimize future weekly digests.",
     "reasonLabel": "Reason (optional)",
-    "pleaseChoose": "Please choose",
     "declineBtn": "Decline Profile"
   },
   "dsa": {

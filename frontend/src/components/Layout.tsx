@@ -53,7 +53,7 @@ function LayoutShell() {
                   {t("nav.mandate", "Мандат")}
                 </Button>
                 <Button component={RouterLink} to="/investor/feed" onClick={guardLink("/investor/feed")} color="inherit">
-                  {t("nav.digest", "Дайджест")}
+                  {t("nav.feed", "Дайджест")}
                 </Button>
               </>
             )}

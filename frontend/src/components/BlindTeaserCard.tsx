@@ -28,8 +28,8 @@ interface BlindTeaserProps {
   stage: string;
   country: string;
   targetAmountEur: number;
-  mrrEur?: number;
-  teamSize?: number;
+  mrrEur?: number | null;
+  teamSize?: number | null;
   headline: string;
   problemSolution: string;
   teamSummary: string;

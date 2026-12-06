@@ -2,73 +2,81 @@ import logging
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
+from django.utils import timezone
+
+from apps.investors.models import Digest
+from apps.investors.services.intro_emails import get_active_legal_text
 
 logger = logging.getLogger(__name__)
 
 
 
-def send_digest_email(user, digest):
-    """
-    Відправляє щотижневий дайджест інвестору на DE або EN
-    з обов'язковим Дисклеймером B.
-    """
-    # 🚀 Порт за замовчуванням виправлено на 5173 (Vite)
-    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173")
-    
-    # Посилання веде в стрічку інвестора
-    digest_url = f"{frontend_url}/investor/feed"
-    
-    user_lang = getattr(user, "preferred_language", "de")
-    if user_lang not in ("de", "en"):
-        user_lang = "de"
-    
+def send_digest_email(user, digest) -> bool:
+    """Щотижневий дайджест інвестору (DE/EN) з Дисклеймером B. True, якщо лист пішов."""
+    lang = user.preferred_language if user.preferred_language in ("de", "en") else "de"
+
+    # ссылка с идентификатором дайджеста: по ней фронт отметит первое открытие (канал EMAIL)
+    digest_url = f"{settings.FRONTEND_URL}/investor/feed?digest={digest.public_id}"
+
+    n = digest.card_count
     subjects = {
-        "de": f"StartShare: Neuer wöchentlicher Startup-Digest ({digest.card_count} Teaser)",
-        "en": f"StartShare: Your weekly startup digest ({digest.card_count} teasers)",
+        "de": f"StartShare: Neuer wöchentlicher Startup-Digest ({n} Teaser)",
+        "en": f"StartShare: Your weekly startup digest ({n} teaser{'s' if n != 1 else ''})",
     }
-    
-    template_name = f"emails/digest_notification_{user_lang}.html"
-    
-    first_name = getattr(user, "first_name", None)
-    if not first_name:
-        first_name = user.email.split("@")[0] if getattr(user, "email", None) else "Investor"
-    
-    # Завантажуємо картки для підстановки в шаблон
-    cards = digest.cards.select_related(
-        "introduction__startup_profile",
-        "introduction__teaser"
-    ).order_by("position")
-    
+
+    # Дисклеймер B из БД на языке получателя, как и остальные юридические тексты
+    disclaimer_b = get_active_legal_text(code="B", language=lang)
+    if not disclaimer_b:
+        logger.error("Legal text B missing for lang=%s, digest=%s", lang, digest.pk)
+        return False                      # письмо без обязательного дисклеймера не отправляем
+
+    def name(obj):
+        return (getattr(obj, f"name_{lang}", None) or obj.name_de) if obj else ""
+
+    cards = []
+    qs = (
+        digest.cards
+        .select_related("introduction__startup_profile__sector",
+                        "introduction__startup_profile__stage",
+                        "introduction__startup_profile__country",
+                        "introduction__teaser")
+        .prefetch_related("introduction__teaser__fields")
+        .order_by("position")
+    )
+    for c in qs:
+        sp = c.introduction.startup_profile
+        fields = {f.field_name: f.final_text or f.ai_text or "" for f in c.introduction.teaser.fields.all()}
+        cards.append({
+            "position": c.position,
+            "sector": name(sp.sector),
+            "stage": name(sp.stage),
+            "country": name(sp.country),
+            "headline": fields.get("headline", ""),
+            "reasons": c.match_reason_codes,
+        })
+
+    first_name = getattr(user, "first_name", None) or user.email.split("@")[0]
     context = {
-        "user": user,
-        "first_name": first_name,
-        "digest": digest,
-        "cards": cards,
-        "card_count": digest.card_count,
-        "digest_url": digest_url,
-        # Обов'язковий текст Дисклеймера B
-        "disclaimer_b": "Angaben des Startups, nicht von Start Share geprüft. Keine Anlageberatung, keine Empfehlung und kein Angebot zum Erwerb von Beteiligungen.",
+        "first_name": first_name, "cards": cards, "card_count": n,
+        "digest_url": digest_url, "disclaimer_b": disclaimer_b,
     }
-    
-    html_content = render_to_string(template_name, context)
-    text_content = strip_tags(html_content)
-    
-    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "StartShare <noreply@startshare.de>")
-    subject = subjects.get(user_lang, subjects["de"])
-    
+
+    html = render_to_string(f"emails/digest_notification_{lang}.html", context)
+    text = render_to_string(f"emails/digest_notification_{lang}.txt", context)
+
     try:
         msg = EmailMultiAlternatives(
-            subject=subject,
-            body=text_content,
-            from_email=from_email,
-            to=[user.email],
+            subject=subjects[lang], body=text,
+            from_email=settings.DEFAULT_FROM_EMAIL, to=[user.email],
         )
-        msg.attach_alternative(html_content, "text/html")
+        msg.attach_alternative(html, "text/html")
         msg.send(fail_silently=False)
-        logger.info(f"Digest email ({user_lang.upper()}) sent to {user.email} (Digest #{digest.id})")
-    except Exception as e:
-        logger.error(f"Failed to send digest email to {user.email}: {e}", exc_info=True)
-        
+    except Exception:
+        logger.exception("Failed to send digest email, digest=%s", digest.pk)
+        return False
+
+    Digest.objects.filter(pk=digest.pk, sent_at__isnull=True).update(sent_at=timezone.now())
+    logger.info("Digest email (%s) sent, digest=%s", lang, digest.pk)
+    return True
         
         

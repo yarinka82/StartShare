@@ -9,14 +9,14 @@ import { Outlet, useLocation } from "react-router-dom";
 
 import { InvestorProvider, useInvestor } from "./InvestorProvider";
 import StatusConfirm from "./StatusConfirm";
-import { FeedProvider, useFeed } from "./FeedContext";
+import { FeedProvider, useFeedSummary } from "./FeedContext";
 import SidebarLayout, { SidebarItem } from "../components/SidebarLayout";
 
 /** Navigation of a confirmed investor; the feed icon shows how many teasers wait for an answer. */
 function ConfirmedShell() {
   const { t } = useTranslation();
   const { profile } = useInvestor();
-  const { cards } = useFeed();
+  const { summary } = useFeedSummary();
 
   const items: SidebarItem[] = [
     {
@@ -29,8 +29,8 @@ function ConfirmedShell() {
       icon: <AssignmentOutlinedIcon />, label: t("nav.mandate", "Мандат"),
     },
     {
-      key: "feed", to: "/investor/feed", label: t("nav.digest", "Дайджест"),
-      icon: <Badge badgeContent={cards.length} color="success"><DynamicFeedOutlinedIcon /></Badge>,
+      key: "feed", to: "/investor/feed", label: t("nav.feed"),
+      icon: <Badge badgeContent={summary.new} color="success"><DynamicFeedOutlinedIcon /></Badge>,
     },
     {
       key: "privacy", to: "/investor/privacy",
