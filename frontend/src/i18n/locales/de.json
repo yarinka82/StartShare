@@ -418,7 +418,7 @@
       "ticketMax": "Max. Ticket",
       "ticketHint": "Beträge in EUR. Angebote außerhalb dieser Spanne werden herausgefiltert.",
       "businessModels": "Bevorzugte Geschäftsmodelle",
-      "businessModelsHint": "Wird verwendet, um passende Deals im wöchentlichen Digest zu priorisieren.",
+      "businessModelsHint": "Wird für die Auswahl Ihres wöchentlichen Digests genutzt und als Match-Grund angezeigt. Startups mit anderen Geschäftsmodellen erscheinen weiterhin in Ihrem Feed.",
       "save": "Mandat speichern",
       "saved": "Gespeichert",
       "lastSaved": "Zuletzt gespeichert: {{date}}"

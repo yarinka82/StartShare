@@ -419,7 +419,7 @@
       "ticketMax": "Max. Ticket",
       "ticketHint": "Amounts in EUR. Offers outside this range are filtered out.",
       "businessModels": "Preferred Business Models",
-      "businessModelsHint": "Used to prioritize matching deals in the weekly digest.",
+      "businessModelsHint": "Used to rank your weekly digest and shown as a match reason. Startups with other business models still appear in your feed.",
       "save": "Save Mandate",
       "saved": "Saved",
       "lastSaved": "Last saved: {{date}}"

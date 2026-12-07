@@ -118,7 +118,7 @@ export default function FeedPage() {
     name: "sector" | "stage" | "country", kind: "sectors" | "stages" | "countries", label: string,
   ) => (
     <TextField
-      select size="small" label={label} sx={{ minWidth: 170 }}
+      select size="small" fullWidth label={label}
       value={filters[name]}
       onChange={(e) => {
         const v = e.target.value as unknown;
@@ -205,17 +205,27 @@ export default function FeedPage() {
       </Box>
 
       {hasMandate && (
-        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-          {renderFilter("sector", "sectors", t("investor.mandate.sectors", "Сектори"))}
-          {renderFilter("stage", "stages", t("investor.mandate.stages", "Стадії"))}
-          {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
-          {toggleChip("onlyNew", t("investor.feed.new"))}
-          {toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
-          {hasFilters && (
-            <Button size="small" onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
-              {t("investor.feed.resetFilters", "Скинути фільтри")}
-            </Button>
-          )}
+        <Stack spacing={1.5} sx={{ maxWidth: 720 }}>
+          <Box
+            sx={{
+              display: "grid", gap: 2,
+              gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
+            }}
+          >
+            {renderFilter("sector", "sectors", t("investor.mandate.sectors", "Сектори"))}
+            {renderFilter("stage", "stages", t("investor.mandate.stages", "Стадії"))}
+            {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
+          </Box>
+
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+            {toggleChip("onlyNew", t("investor.feed.new", "Нові"))}
+            {toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
+            {hasFilters && (
+              <Button size="small" onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
+                {t("investor.feed.resetFilters", "Скинути фільтри")}
+              </Button>
+            )}
+          </Stack>
         </Stack>
       )}
 
