@@ -12,7 +12,7 @@ import pdfplumber
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
-MAX_PAGES = 60          # защита от «бомб»; подберите по ТЗ
+MAX_PAGES = 60          # защита от «бомб»
 MIN_TEXT_CHARS = 50     # меньше — слайд считаем изображением (Q-31)
 
 

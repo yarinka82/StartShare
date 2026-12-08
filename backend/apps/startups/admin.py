@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils import timezone
 
-from apps.startups.models import Report, ReportStatus
+from apps.accounts.models import Report, ReportStatus
 
 
 @admin.register(Report)

@@ -1,11 +1,12 @@
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import Language, UserConsent, created_at_field, updated_at_field
 from apps.startups.models import StartupProfile
 
-from common.utils import deck_upload_path, get_private_storage
+from common.utils import deck_upload_path
+
 
 DECK_DOWNLOAD_NAME = "deck.pdf"
 # ==========================================
@@ -36,7 +37,6 @@ class PitchDeckFailureReason(models.TextChoices):
 
 class PitchDeck(models.Model):
     """pitch_decks — метаданные PDF в хранилище ЕС и статус обработки ИИ."""
-    
     DeletionReason = PitchDeckDeletionReason
     ProcessingState = PitchDeckProcessingState
     FailureReason = PitchDeckFailureReason
@@ -272,5 +272,8 @@ class TeaserField(models.Model):
     
     def __str__(self):
         return f"{self.field_name} ({self.language}) for Teaser #{self.teaser_id}"
+
+
+
 
 

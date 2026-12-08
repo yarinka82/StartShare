@@ -63,91 +63,50 @@ class BusinessModel(ReferenceModel):
 
 
 
-class InvestorType(ReferenceModel):
-    """investor_types — фонд, business angel, family office."""
-
-    code = models.CharField(max_length=32, primary_key=True)
-
-    class Meta(ReferenceModel.Meta):
-        db_table = "investor_types"
-
-
-
-class DeclineReasonCriterion(models.TextChoices):
-    SECTOR = "sector", "Sector"
-    STAGE = "stage", "Stage"
-    COUNTRY = "country", "Country"
-    CHECK_SIZE = "check_size", "Check size"
-
-
-
-class DeclineReason(ReferenceModel):
-    """decline_reasons — причини «Ні» інвестора; mandate_criterion — для пропозицій змінити критерій."""
-
-    Criterion = DeclineReasonCriterion
-
-    code = models.CharField(max_length=32, primary_key=True)
-    mandate_criterion = models.CharField(max_length=16, choices=Criterion.choices, null=True, blank=True)
-
-    class Meta(ReferenceModel.Meta):
-        db_table = "decline_reasons"
-
-
-
-
-class ReportType(ReferenceModel):
-    """report_types — типи скарг «Melden» (список — Q-09)."""
-
-    code = models.CharField(max_length=32, primary_key=True)
-
-    class Meta(ReferenceModel.Meta):
-        db_table = "report_types"
-
-
-
-class RiskCategoryDetection(models.TextChoices):
-    LLM = "llm", "LLM"
-    REGEX = "regex", "Regex"
-    IMAGE = "image", "Image"
-
-
-
-class RiskCategoryAction(models.TextChoices):
-    REMOVE = "remove", "Remove"
-    GENERALIZE = "generalize", "Generalize"
-    HIGHLIGHT = "highlight", "Highlight"
-
-
-
-class RiskCategory(models.Model):
-    """risk_categories — 19 категорій ризикових фраз (BA-AI-risk-phrases)."""
-
-    Detection = RiskCategoryDetection
-    Action = RiskCategoryAction
-
-    code = models.CharField(max_length=3, primary_key=True)
-    name_de = models.CharField(max_length=120)
-    name_en = models.CharField(max_length=120)
-    detection = models.CharField(max_length=8, choices=Detection.choices)
-    action = models.CharField(max_length=12, choices=Action.choices)
-    regex_pattern = models.TextField(null=True, blank=True)
-    is_active = models.BooleanField(default=True, db_default=True)
-
+class PlatformConfig(models.Model):
+    """Глобальні системні налаштування платформи (Singleton: завжди ID=1)."""
+    data_access_log_retention_months = models.PositiveSmallIntegerField(default=24)
+    # 1. ШІ та LLM
+    ai_provider = models.CharField(max_length=32, default="gemini")
+    ai_model = models.CharField(max_length=64, default="gemini-3.8-flash")
+    ai_temperature = models.FloatField(default=0.2)
+    
+    # 2. Ліміти файлів та TTL
+    max_deck_size_mb = models.PositiveIntegerField(default=20)
+    deck_retention_hours = models.PositiveIntegerField(default=24)
+    draft_expiry_days = models.PositiveIntegerField(default=30)
+    
+    # 3. Правила матчингу та тижневого дайджесту
+    min_digest_cards = models.PositiveSmallIntegerField(default=3)
+    max_digest_cards = models.PositiveSmallIntegerField(default=5)
+    
+    # 4. Параметри знайомства
+    intro_request_expiry_days = models.PositiveSmallIntegerField(default=7,
+                                                                 help_text="Q-01: термін на відповідь Freigabe (дні)")
+    intro_reminder_days = models.PositiveSmallIntegerField(default=4,
+                                                           help_text="Q-32: нагадування стартапу перед закінченням (дні)")
+    card_active_days = models.PositiveSmallIntegerField(default=4,
+                                                        help_text="Q-27: картка зникає з активного списку інвестора (дні)")
+    
+    # 5. Опитування цінності продукту (14 і 30 днів)
+    surveys_enabled = models.BooleanField(default=False, help_text="Увімкнути автоматичні опитування")
+    survey_day_first = models.PositiveSmallIntegerField(default=14)
+    survey_day_second = models.PositiveSmallIntegerField(default=30)
+    
+    updated_at = models.DateTimeField(auto_now=True)
+    
     class Meta:
-        db_table = "risk_categories"
-        ordering = ["code"]
-        constraints = [
-            models.CheckConstraint(condition=Q(code__regex=r"^R[0-9]{2}$"), name="chk_risk_categories_code"),
-            models.CheckConstraint(
-                condition=Q(detection__in=RiskCategoryDetection.values), name="chk_risk_categories_detection"
-            ),
-            models.CheckConstraint(
-                condition=Q(action__in=RiskCategoryAction.values), name="chk_risk_categories_action"
-            ),
-            models.CheckConstraint(
-                condition=~Q(detection="regex") | Q(regex_pattern__isnull=False), name="chk_risk_categories_regex"
-            ),
-        ]
-
+        db_table = "platform_config"
+        verbose_name = "Platform Configuration"
+    
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+    
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+    
     def __str__(self):
-        return f"{self.code} {self.name_de}"
+        return f"Config (Model: {self.ai_model}, Intro TTL: {self.intro_request_expiry_days}d)"

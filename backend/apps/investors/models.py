@@ -8,7 +8,38 @@ from django.utils import timezone
 
 from apps.documents.models import Teaser
 from apps.startups.models import StartupProfile
-from common.models import Country, InvestorType, DeclineReason
+from common.models import Country, ReferenceModel
+
+
+
+class InvestorType(ReferenceModel):
+    """investor_types — фонд, business angel, family office."""
+
+    code = models.CharField(max_length=32, primary_key=True)
+
+    class Meta(ReferenceModel.Meta):
+        db_table = "investor_types"
+
+
+
+class DeclineReasonCriterion(models.TextChoices):
+    SECTOR = "sector", "Sector"
+    STAGE = "stage", "Stage"
+    COUNTRY = "country", "Country"
+    CHECK_SIZE = "check_size", "Check size"
+
+
+
+class DeclineReason(ReferenceModel):
+    """decline_reasons — причини «Ні» інвестора; mandate_criterion — для пропозицій змінити критерій."""
+
+    Criterion = DeclineReasonCriterion
+
+    code = models.CharField(max_length=32, primary_key=True)
+    mandate_criterion = models.CharField(max_length=16, choices=Criterion.choices, null=True, blank=True)
+
+    class Meta(ReferenceModel.Meta):
+        db_table = "decline_reasons"
 
 
 
@@ -51,6 +82,7 @@ class InvestorProfile(models.Model):
 class MandateSource(models.TextChoices):
     MANUAL = "manual", "Manual"
     CRITERION_SUGGESTION = "criterion_suggestion", "Accepted suggestion"
+
 
 
 class Mandate(models.Model):
@@ -285,7 +317,7 @@ class Digest(models.Model):
     
     Channel = DigestChannel
     
-    # Если у вас есть своя функция public_id_field(), можете использовать её
+    # Если есть своя функция public_id_field(), можно использовать её
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     
     investor_profile = models.ForeignKey(
@@ -311,7 +343,7 @@ class Digest(models.Model):
         db_table = "digests"
         ordering = ["-period_start"]
         constraints = [
-            # Защита: только один дайджест для инвестора на конкретную неделю
+            # только один дайджест для инвестора на конкретную неделю
             models.UniqueConstraint(
                 fields=["investor_profile", "period_start"],
                 name="uq_digests_week",
@@ -368,7 +400,6 @@ class DigestCard(models.Model):
                 name="uq_digest_cards_intro",
             ),
         ]
- 
     
     def clean(self):
         super().clean()
@@ -377,4 +408,5 @@ class DigestCard(models.Model):
     
     def __str__(self):
         return f"DigestCard #{self.position} (Digest {self.digest_id})"
+
 

@@ -5,7 +5,8 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from celery import shared_task
 
-from apps.accounts.models import LegalDocumentCode, PlatformConfig
+from apps.accounts.models import LegalDocumentCode
+from common.models import PlatformConfig
 from apps.investors.models import Digest, DigestCard, Introduction, Mandate
 from apps.investors.services import intros
 from apps.investors.services.intro_emails import get_active_legal_text, MissingLegalTextError, \

@@ -5,7 +5,7 @@ import { FOOTER_HEIGHT } from "./footerConfig";
 import { useGuardedLink } from "./UnsavedGuard";
 
 const DOCS = ["agb", "datenschutz", "impressum", "kriterien"] as const;
-const APP_VERSION = "v10 07.12.2026";
+const APP_VERSION = "v11 09.12.2026";
 /**
  * Slim legal bar pinned to the bottom of the viewport.
  * variant="app"  – light blue bar for signed-in screens

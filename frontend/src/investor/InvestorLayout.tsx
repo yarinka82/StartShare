@@ -30,7 +30,7 @@ function ConfirmedShell() {
     },
     {
       key: "feed", to: "/investor/feed", label: t("nav.feed"),
-      icon: <Badge badgeContent={summary.new} color="success"><DynamicFeedOutlinedIcon /></Badge>,
+      icon: <Badge badgeContent={summary.total} color="success" max={99}><DynamicFeedOutlinedIcon /></Badge>,
     },
     {
       key: "privacy", to: "/investor/privacy",

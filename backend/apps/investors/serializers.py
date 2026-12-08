@@ -1,8 +1,9 @@
-from django.utils.translation import get_language
 from rest_framework import serializers
 
-from common.models import BusinessModel, Country, Sector, Stage, InvestorType, DeclineReason
-from .models import Mandate, InvestorProfile
+from common.models import BusinessModel, Country, Sector, Stage
+
+from .models import Mandate, InvestorProfile, InvestorType, DeclineReason
+
 
 
 def _validate_and_canonicalize(model_cls, values: list[str], required: bool = True) -> list[str]:

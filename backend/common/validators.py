@@ -4,13 +4,15 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, ProgrammingError
 
+
+
 ALLOWED_DECK_EXTENSIONS = {".pdf"}
 logger = logging.getLogger(__name__)
 
 
 def get_max_deck_size_mb() -> int:
     """Лимит размера дека из PlatformConfig (его меняют в админке); запасное значение из settings."""
-    from apps.accounts.models import PlatformConfig
+    from common.models import PlatformConfig
 
     mb = None
     try:

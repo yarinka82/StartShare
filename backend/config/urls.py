@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.documents.views import DeckDownloadView, DeckView
-from apps.startups.views import DictionariesView, ProfileView
+from apps.startups.views import  ProfileView
+from common.views import DictionariesView
 
 
 urlpatterns = [

@@ -1,17 +1,14 @@
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.db.models.functions import Now
 
-
-def created_at_field():
-    return models.DateTimeField(default=timezone.now, editable=False)
-
-
-def updated_at_field():
-    return models.DateTimeField(auto_now=True)
+from common.models import ReferenceModel
+from apps.startups.models import StartupProfile
+from common.utils import created_at_field, updated_at_field
 
 
 class InterfaceLanguage(models.TextChoices):
@@ -168,56 +165,6 @@ class UserConsent(models.Model):
 
 
 
-class PlatformConfig(models.Model):
-    """Глобальні системні налаштування платформи (Singleton: завжди ID=1)."""
-    data_access_log_retention_months = models.PositiveSmallIntegerField(default=24)
-    # 1. ШІ та LLM
-    ai_provider = models.CharField(max_length=32, default="gemini")
-    ai_model = models.CharField(max_length=64, default="gemini-3.8-flash")
-    ai_temperature = models.FloatField(default=0.2)
-    
-    # 2. Ліміти файлів та TTL
-    max_deck_size_mb = models.PositiveIntegerField(default=20)
-    deck_retention_hours = models.PositiveIntegerField(default=24)
-    draft_expiry_days = models.PositiveIntegerField(default=30)
-    
-    # 3. Правила матчингу та тижневого дайджесту
-    min_digest_cards = models.PositiveSmallIntegerField(default=3)
-    max_digest_cards = models.PositiveSmallIntegerField(default=5)
-    
-    # 4. Параметри знайомства
-    intro_request_expiry_days = models.PositiveSmallIntegerField(default=7,
-                                                                 help_text="Q-01: термін на відповідь Freigabe (дні)")
-    intro_reminder_days = models.PositiveSmallIntegerField(default=4,
-                                                           help_text="Q-32: нагадування стартапу перед закінченням (дні)")
-    card_active_days = models.PositiveSmallIntegerField(default=4,
-                                                        help_text="Q-27: картка зникає з активного списку інвестора (дні)")
-    
-    # 5. Опитування цінності продукту (14 і 30 днів)
-    surveys_enabled = models.BooleanField(default=False, help_text="Увімкнути автоматичні опитування")
-    survey_day_first = models.PositiveSmallIntegerField(default=14)
-    survey_day_second = models.PositiveSmallIntegerField(default=30)
-    
-    updated_at = models.DateTimeField(auto_now=True)
-    
-    class Meta:
-        db_table = "platform_config"
-        verbose_name = "Platform Configuration"
-    
-    def save(self, *args, **kwargs):
-        self.pk = 1
-        super().save(*args, **kwargs)
-    
-    @classmethod
-    def get_solo(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
-        return obj
-    
-    def __str__(self):
-        return f"Config (Model: {self.ai_model}, Intro TTL: {self.intro_request_expiry_days}d)"
-
-
-
 class ActorType(models.TextChoices):
     STARTUP = "startup", "Startup"
     INVESTOR = "investor", "Investor"
@@ -241,6 +188,7 @@ class Purpose(models.TextChoices):
     SUPPORT = "support", "Support"
     EXPORT = "export", "Data export"
     RETENTION = "retention", "Retention cleanup"
+
 
 
 class AppendOnlyQuerySet(models.QuerySet):
@@ -289,5 +237,97 @@ class DataAccessLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("data_access_log is append-only")
+
+
+
+class ReportType(ReferenceModel):
+    """report_types — типи скарг «Melden» (список — Q-09)."""
+
+    code = models.CharField(max_length=32, primary_key=True)
+
+    class Meta(ReferenceModel.Meta):
+        db_table = "report_types"
+        
+        
+
+class ReportStatus(models.TextChoices):
+    OPEN = "OPEN", "Open"
+    IN_REVIEW = "IN_REVIEW", "In review"
+    RESOLVED = "RESOLVED", "Resolved"
+
+
+
+class ReportDecision(models.TextChoices):
+    NO_ACTION = "no_action", "No action"
+    PROFILE_HIDDEN = "profile_hidden", "Profile hidden"
+    PROFILE_REMOVED = "profile_removed", "Profile removed"
+
+
+class Report(models.Model):
+    """Жалобы на профили («Melden», DSA ст. 16)."""
+
+    startup_profile = models.ForeignKey(
+        StartupProfile,
+        on_delete=models.PROTECT,
+        related_name="reports",
+    )
+    reporter_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reports_submitted",
+    )
+    report_type = models.ForeignKey(
+        ReportType,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    description = models.TextField()
+
+    status = models.CharField(
+        max_length=12,
+        choices=ReportStatus.choices,
+        default=ReportStatus.OPEN,
+    )
+    decision = models.CharField(
+        max_length=16,
+        choices=ReportDecision.choices,
+        null=True,
+        blank=True,
+    )
+    decision_note = models.TextField(null=True, blank=True)
+
+    decided_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reports_decided",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    reporter_notified_at = models.DateTimeField(null=True, blank=True)
+    startup_notified_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "reports"
+        ordering = ["-created_at"]
+        constraints = [
+            # Один пользователь не может спамить жалобами на один и тот же стартап
+            models.UniqueConstraint(
+                fields=["startup_profile", "reporter_user"],
+                name="uq_reports_reporter",
+            ),
+        ]
+
+
+    def clean(self):
+        super().clean()
+        if self.status == ReportStatus.RESOLVED and not self.decision:
+            raise ValidationError({"decision": "Для закрытой жалобы должно быть указано решение."})
+
+    def __str__(self):
+        return f"Report #{self.id} on {self.startup_profile} ({self.status})"
 
 

@@ -20,7 +20,8 @@ from apps.investors.services.matching import (
     ensure_introduction,
     get_feed_page,
 )
-from common.models import Country, DeclineReason
+from common.models import Country
+from apps.investors.models import DeclineReason
 
 from .models import Digest, DigestCard, Introduction, InvestorProfile, Mandate, MandateSource
 from .permissions import IsConfirmedInvestor, IsVerifiedInvestor, is_status_confirmed

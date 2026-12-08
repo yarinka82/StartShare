@@ -23,7 +23,7 @@ class LLMNotConfigured(LLMError):
 
 
 def _read_config():
-    from apps.accounts.models import PlatformConfig
+    from common.models import PlatformConfig
 
     cfg = PlatformConfig.get_solo()
     return cfg.ai_provider, cfg.ai_model, cfg.ai_temperature

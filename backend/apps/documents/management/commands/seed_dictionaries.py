@@ -8,7 +8,8 @@ Seeds all reference dictionaries into the database (idempotent):
 """
 
 from django.core.management.base import BaseCommand
-from common.models import BusinessModel, Country, InvestorType, Sector, Stage, DeclineReason
+from common.models import BusinessModel, Country, Sector, Stage
+from apps.investors.models import DeclineReason, InvestorType
 
 # ------------------ 1. COUNTRIES ------------------
 COUNTRIES_INITIAL = [

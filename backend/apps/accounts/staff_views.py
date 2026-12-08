@@ -1,3 +1,4 @@
+from django.core.mail import send_mail
 from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -7,13 +8,24 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.data_access import log_access
-from apps.accounts.serializers import PlatformConfigSerializer
-from apps.accounts.models import User, UserConsent, UserRole, LegalDocument, PlatformConfig, Purpose, Action, \
-    DataAccessLog
+from apps.accounts.models import (User,
+                                  UserConsent,
+                                  UserRole,
+                                  LegalDocument,
+                                  Purpose,
+                                  Action,
+                                  DataAccessLog,
+                                  Report,
+                                  ReportDecision,
+                                  ReportStatus,
+                                  ReportType)
+
+from common.models import  PlatformConfig
 from apps.analytics.models import Event
 from apps.investors.models import Mandate
-from apps.startups.models import Report, ReportDecision, ReportStatus
-
+from common.serializers import PlatformConfigSerializer
+from config import settings
+from apps.startups.models import StartupProfile
 
 
 class IsStaff(permissions.BasePermission):
@@ -190,7 +202,7 @@ class StaffToggleUserActiveView(APIView):
         })
 
 
-# ТАБ: ЖУРНАЛ АУДИТУ ЗГОД (Art. 7 DSGVO)
+# ЖУРНАЛ АУДИТУ ЗГОД (Art. 7 DSGVO)
 class StaffConsentsListView(APIView):
     """GET /api/staff/consents/ — журнал прийняття AGB, DSE та декларацій A і C."""
     permission_classes = [IsStaff]
@@ -211,7 +223,7 @@ class StaffConsentsListView(APIView):
         return Response(data)
 
 
-# 3. ТАБ: ЖУРНАЛ ПОДІЙ (Append-Only Event Stream)
+#  ЖУРНАЛ ПОДІЙ (Append-Only Event Stream)
 class StaffEventsListView(APIView):
     """GET /api/staff/events/ — стрічка подій аналітики (хто завантажив дек, затвердив тизер тощо)."""
     permission_classes = [IsStaff]
@@ -387,7 +399,7 @@ def _parse_date(value):
         return None
     
 
-# ТАБ: ЖУРНАЛ ДОСТУПУ ДО ДАНИХ
+# ЖУРНАЛ ДОСТУПУ ДО ДАНИХ
 class StaffAccessLogView(APIView):
     """GET /api/auth/staff/access-log/ — журнал доступу до персональних даних (DSGVO)."""
     permission_classes = [IsStaff]
@@ -431,6 +443,107 @@ class StaffAccessLogView(APIView):
             log_access(request.user, table="data_access_log",
                        action=Action.VIEW, purpose=Purpose.AUDIT, ids=[])
         return paginator.get_paginated_response(data)
-    
+
+
+
+class SubmitReportView(APIView):
+    """
+    POST /api/startups/<public_id>/report/
+    Фіксує скаргу інвестора на профіль за ст. 16 DSA.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, public_id):
+        profile = None
+
+        # 1. Пробуємо знайти напряму за ID чи public_id стартапу
+        if str(public_id).isdigit():
+            profile = StartupProfile.objects.filter(pk=int(public_id)).first()
+        else:
+            profile = StartupProfile.objects.filter(public_id=public_id).first()
+
+        # 🚀 2. Якщо це UUID зі сліпої картки дайджесту — знаходимо через Introduction:
+        if not profile:
+            try:
+                from apps.investors.models import Introduction
+                intro = Introduction.objects.filter(public_id=public_id).select_related("startup_profile").first()
+                if intro:
+                    profile = intro.startup_profile
+            except Exception:
+                pass
+
+        if not profile:
+            return Response({"detail": "Startup not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Захист від повторної скарги від того самого юзера (UniqueConstraint)
+        if Report.objects.filter(startup_profile=profile, reporter_user=request.user).exists():
+            return Response(
+                {"detail": "Ви вже надіслали скаргу на цей профіль. Вона перебуває на розгляді."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        # 3. Підтримуємо обидві назви полів (explanation / description та reason_category / report_type_code)
+        description = (
+            request.data.get("description")
+            or request.data.get("explanation")
+            or ""
+        ).strip()
+
+        type_code = (
+            request.data.get("report_type_code")
+            or request.data.get("reason_category")
+            or "other"
+        )
+
+        good_faith = request.data.get("declaration_good_faith", False)
+        if not good_faith:
+            return Response(
+                {"declaration_good_faith": "Підтвердження сумлінності є обов'язковим за ст. 16 DSA."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(description) < 10:
+            return Response(
+                {"explanation": "Будь ласка, вкажіть більш детальне обґрунтування (мінімум 10 символів)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Знаходимо або створюємо тип скарги
+        report_type = ReportType.objects.filter(code=type_code).first()
+        if not report_type:
+            report_type, _ = ReportType.objects.get_or_create(
+                code=type_code,
+                defaults={"code": type_code.capitalize()}
+            )
+
+        # 4. Створюємо скаргу
+        report = Report.objects.create(
+            startup_profile=profile,
+            reporter_user=request.user,
+            report_type=report_type,
+            description=description,
+            status=ReportStatus.OPEN,
+        )
+
+        # 5. Обов'язкове миттєве підтвердження на e-mail за ст. 16.5 DSA
+        recipient_email = request.data.get("reporter_email") or request.user.email
+        try:
+            send_mail(
+                subject="Start Share: Bestätigung Ihrer Meldung (Art. 16 DSA)",
+                message=(
+                    f"Guten Tag,\n\n"
+                    f"wir haben Ihre Meldung bezüglich des Profils #{profile.public_id} erhalten "
+                    f"und werden diese unverzüglich im Rahmen unserer gesetzlichen Pflichten nach dem Digital Services Act prüfen.\n\n"
+                    f"Meldungs-ID: #{report.id}\n\n"
+                    f"Mit freundlichen Grüßen,\nStart Share Compliance Team"
+                ),
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "compliance@startshare.de"),
+                recipient_list=[recipient_email],
+                fail_silently=True,
+            )
+        except Exception:
+            pass
+
+        return Response({"status": "received", "report_id": report.id}, status=status.HTTP_201_CREATED)
     
     

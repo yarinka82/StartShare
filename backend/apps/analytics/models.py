@@ -23,6 +23,7 @@ class EventName(models.TextChoices):
     WENT_LIVE = "went_live", "Went live"
 
 
+
 class Event(models.Model):
     Role = EventRole
     Name = EventName

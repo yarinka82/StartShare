@@ -1,7 +1,8 @@
 from django.urls import path
 
+from apps.accounts.staff_views import SubmitReportView
 from .intro_views import StartupIntrosListView, StartupIntroRespondView
-from .views import SubmitReportView
+
 
 
 urlpatterns = [

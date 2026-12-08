@@ -55,7 +55,6 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.documents",
     "apps.investors",
-    "apps.notifications",
     "apps.startups",
 ]
 
