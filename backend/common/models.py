@@ -79,7 +79,11 @@ class PlatformConfig(models.Model):
     # 3. Правила матчингу та тижневого дайджесту
     min_digest_cards = models.PositiveSmallIntegerField(default=3)
     max_digest_cards = models.PositiveSmallIntegerField(default=5)
-    
+    digest_enabled = models.BooleanField(
+        default=False,
+        help_text="Еженедельный дайджест и метки «У дайджесті» в ленте. "
+                  "Первый дайджест уйдёт в ближайший понедельник после включения.",
+    )
     # 4. Параметри знайомства
     intro_request_expiry_days = models.PositiveSmallIntegerField(default=7,
                                                                  help_text="Q-01: термін на відповідь Freigabe (дні)")

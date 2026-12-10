@@ -24,6 +24,7 @@ function useFeedList(filters: FeedFilters) {
   const [items, setItems] = useState<FeedCardDto[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMandate, setHasMandate] = useState(true);
+  const [digestEnabled, setDigestEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
@@ -40,6 +41,7 @@ function useFeedList(filters: FeedFilters) {
       setItems(r.items);
       setNextCursor(r.next_cursor);
       setHasMandate(r.has_mandate);
+      setDigestEnabled(r.digest_enabled);
     } catch {
       if (run === seq.current) setError(true);
     } finally {
@@ -77,7 +79,7 @@ function useFeedList(filters: FeedFilters) {
 
   const removeCard = useCallback((id: string) => setItems((prev) => prev.filter((c) => c.id !== id)), []);
 
-  return { items, nextCursor, hasMandate, loading, loadingMore, error, reload, loadMore, removeCard };
+  return { items, nextCursor, hasMandate, digestEnabled, loading, loadingMore, error, reload, loadMore, removeCard };
 }
 
 export default function FeedPage() {
@@ -86,7 +88,7 @@ export default function FeedPage() {
   const mandate = state.mandate;
 
   const [filters, setFilters] = useState<FeedFilters>(emptyFilters);
-  const { items, nextCursor, hasMandate, loading, loadingMore, error, reload, loadMore, removeCard } =
+  const { items, nextCursor, hasMandate, digestEnabled, loading, loadingMore, error, reload, loadMore, removeCard } =
     useFeedList(filters);
 
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -112,7 +114,7 @@ export default function FeedPage() {
 
   const hasFilters =
     filters.sector.length > 0 || filters.stage.length > 0 || filters.country.length > 0 ||
-    filters.onlyNew || filters.onlyDigest;
+    filters.onlyNew || (digestEnabled && filters.onlyDigest);
 
   const renderFilter = (
     name: "sector" | "stage" | "country", kind: "sectors" | "stages" | "countries", label: string,
@@ -199,9 +201,11 @@ export default function FeedPage() {
         <Typography variant="h4" component="h1" sx={{ fontWeight: 800, color: "#0b2142" }}>
           {t("investor.cabinetTitle", "Кабінет інвестора")}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t("investor.feedSubtitle", "Усі стартапи, що підходять під ваш мандат. Найкращі збіги тижня приходять у дайджесті щопонеділка.")}
-        </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {digestEnabled
+              ? t("investor.feedSubtitle", "Усі стартапи, що підходять під ваш мандат. Найкращі збіги тижня приходять у дайджесті щопонеділка.")
+              : t("investor.feedSubtitleNoDigest", "Усі стартапи, що підходять під ваш мандат.")}
+          </Typography>
       </Box>
 
       {hasMandate && (
@@ -217,15 +221,15 @@ export default function FeedPage() {
             {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
           </Box>
 
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-            {toggleChip("onlyNew", t("investor.feed.new", "Нові"))}
-            {toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
-            {hasFilters && (
-              <Button size="small" onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
-                {t("investor.feed.resetFilters", "Скинути фільтри")}
-              </Button>
-            )}
-          </Stack>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+              {toggleChip("onlyNew", t("investor.feed.new", "Нові"))}
+              {digestEnabled && toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
+              {hasFilters && (
+                <Button size="small" onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
+                  {t("investor.feed.resetFilters", "Скинути фільтри")}
+                </Button>
+              )}
+            </Stack>
         </Stack>
       )}
 
@@ -257,7 +261,9 @@ export default function FeedPage() {
                 : t("investor.emptyFeedTitle", "Нових тизерів поки немає")}
               text={hasFilters
                 ? t("investor.feed.emptyFilteredText", "Спробуйте зняти частину фільтрів.")
-                : t("investor.feed.emptyText", "Поки що немає стартапів, що підходять під ваш мандат. Нові з'являються одразу після публікації, а найкращі збіги тижня приходять у дайджесті щопонеділка.")}
+                : digestEnabled
+                  ? t("investor.feed.emptyText", "Поки що немає стартапів, що підходять під ваш мандат. Нові з'являються одразу після публікації, а найкращі збіги тижня приходять у дайджесті щопонеділка.")
+                  : t("investor.feed.emptyTextNoDigest", "Поки що немає стартапів, що підходять під ваш мандат. Нові з'являються одразу після публікації.")}
             />
             {hasFilters && (
               <Button onClick={() => setFilters(emptyFilters)} sx={{ textTransform: "none" }}>
@@ -267,17 +273,19 @@ export default function FeedPage() {
           </Stack>
         ) : (
           <Stack spacing={3}>
-            {items.map((card) => (
-              <Box key={card.id}>
-                {(card.in_digest || card.is_new) && (
-                  <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
-                    {card.in_digest && (
-                      <Chip size="small" color="primary" variant="outlined"
-                        label={t("investor.feed.inDigest", "У дайджесті цього тижня")} />
-                    )}
-                    {card.is_new && <Chip size="small" color="success" label={t("investor.feed.new", "Нове")} />}
-                  </Stack>
-                )}
+            {items.map((card) => {
+              const showDigest = digestEnabled && card.in_digest;
+              return (
+                <Box key={card.id}>
+                  {(showDigest || card.is_new) && (
+                    <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                      {showDigest && (
+                        <Chip size="small" color="primary" variant="outlined"
+                          label={t("investor.feed.inDigest", "У дайджесті цього тижня")} />
+                      )}
+                      {card.is_new && <Chip size="small" color="success" label={t("investor.feed.new", "Нове")} />}
+                    </Stack>
+                  )}
                 <BlindTeaserCard
                   id={card.id}
                   sector={card.sector}
@@ -294,7 +302,8 @@ export default function FeedPage() {
                   onDecline={handleDeclineClick}
                 />
               </Box>
-            ))}
+              );
+            })}
             {nextCursor && (
               <Button variant="outlined" onClick={() => void loadMore()} disabled={loadingMore}
                 sx={{ textTransform: "none", alignSelf: "center" }}>

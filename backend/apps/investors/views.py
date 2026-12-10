@@ -20,7 +20,7 @@ from apps.investors.services.matching import (
     ensure_introduction,
     get_feed_page,
 )
-from common.models import Country
+from common.models import Country, PlatformConfig
 from apps.investors.models import DeclineReason
 
 from .models import Digest, DigestCard, Introduction, InvestorProfile, Mandate, MandateSource
@@ -256,34 +256,46 @@ class MandateHistoryView(APIView):
 class InvestorFeedView(APIView):
     """GET /api/investor/feed/?sector=&stage=&country=&only_new=1&only_digest=1&cursor=&limit="""
     permission_classes = [IsConfirmedInvestor]
-
+    
     def get(self, request):
+        digest_enabled = PlatformConfig.get_solo().digest_enabled
+        
         mandate = _current_mandate(request.user.investor_profile)
         if mandate is None:
-            return Response({"items": [], "next_cursor": None, "has_mandate": False})
-
+            return Response({
+                "items": [], "next_cursor": None,
+                "has_mandate": False, "digest_enabled": digest_enabled,
+            })
+        
         q = request.query_params
         filters = FeedFilters(
             sectors=q.getlist("sector"),
             stages=q.getlist("stage"),
             countries=q.getlist("country"),
             only_new=q.get("only_new") == "1",
-            only_digest=q.get("only_digest") == "1",
+            # при выключенном дайджесте фильтр игнорируем, иначе старая ссылка
+            # с ?only_digest=1 даст пустую ленту
+            only_digest=digest_enabled and q.get("only_digest") == "1",
         )
         try:
             limit = max(1, min(int(q.get("limit", PAGE_SIZE)), 20))
         except ValueError:
             limit = PAGE_SIZE
-
+        
         try:
-            page = get_feed_page(mandate, filters, cursor=q.get("cursor"), limit=limit)
-        except (ValueError, UnicodeDecodeError):       # битый cursor
+            page = get_feed_page(
+                mandate, filters,
+                cursor=q.get("cursor"), limit=limit,
+                digest_enabled=digest_enabled,
+            )
+        except (ValueError, UnicodeDecodeError):
             return Response({"detail": "invalid_cursor"}, status=status.HTTP_400_BAD_REQUEST)
-
+        
         return Response({
-            "items": [_card_dto(mandate, sp) for sp in page.items],
+            "items": [_card_dto(mandate, sp, digest_enabled=digest_enabled) for sp in page.items],
             "next_cursor": page.next_cursor,
             "has_mandate": True,
+            "digest_enabled": digest_enabled,
         })
 
 
@@ -324,15 +336,20 @@ class FeedRespondView(APIView):
 
 
 class FeedSummaryView(APIView):
-    """GET /api/investor/feed/summary/ — числа для бейджа в меню."""
+    """GET /api/investor/feed/summary/ — числа для бейджа в меню + флаг дайджеста."""
     permission_classes = [IsConfirmedInvestor]
 
     def get(self, request):
+        digest_enabled = PlatformConfig.get_solo().digest_enabled
         mandate = _current_mandate(request.user.investor_profile)
         if mandate is None:
-            return Response({"total": 0, "new": 0})
+            return Response({"total": 0, "new": 0, "digest_enabled": digest_enabled})
         qs = candidates_qs(mandate)
-        return Response({"total": qs.count(), "new": qs.filter(is_new=True).count()})
+        return Response({
+            "total": qs.count(),
+            "new": qs.filter(is_new=True).count(),
+            "digest_enabled": digest_enabled,
+        })
 
 
 

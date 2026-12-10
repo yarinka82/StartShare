@@ -77,7 +77,7 @@ def _current_mandate(inv_profile):
     return Mandate.objects.filter(investor_profile=inv_profile, is_current=True).first()
 
 
-def _card_dto(mandate, sp):
+def _card_dto(mandate, sp, *, digest_enabled=True):
     teaser = sp.current_teasers[0]
     content = {f.field_name: f.final_text or f.ai_text or "" for f in teaser.fields.all()}
     return {
@@ -93,6 +93,6 @@ def _card_dto(mandate, sp):
         "team_summary": content.get("team", ""),
         "match_reasons": build_reason_codes(mandate, sp),
         "is_new": sp.is_new,
-        "in_digest": sp.in_digest,
+        "in_digest": bool(sp.in_digest) if digest_enabled else False,
         "went_live_at": sp.went_live_at.isoformat() if sp.went_live_at else None,
     }

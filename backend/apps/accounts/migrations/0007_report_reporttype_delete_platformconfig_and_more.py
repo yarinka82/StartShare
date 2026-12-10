@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('accounts', '0006_platformconfig_data_access_log_retention_months_and_more'),
         ('startups', '0007_delete_report'),
@@ -50,8 +49,9 @@ class Migration(migrations.Migration):
                 'abstract': False,
             },
         ),
-        migrations.DeleteModel(
-            name='PlatformConfig',
+        migrations.SeparateDatabaseAndState(
+            state_operations=[migrations.DeleteModel(name='PlatformConfig')],
+            database_operations=[],
         ),
         migrations.AddField(
             model_name='report',

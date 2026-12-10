@@ -161,7 +161,7 @@ export const api = {
     ),
 
   getFeedSummary: () =>
-    request<{ total: number; new: number }>("/api/investor/feed/summary/"),
+    request<{ total: number; new: number; digest_enabled: boolean }>("/api/investor/feed/summary/"),
 
   getFeed: (f: FeedFilters, cursor?: string | null) => {
       const p = new URLSearchParams();

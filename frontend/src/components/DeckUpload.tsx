@@ -34,10 +34,43 @@ export default function DeckUpload({ deck, onChanged, locked = false, maxMb }: P
   const [error, setError] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-
+  const [downloading, setDownloading] = useState(false);
   const max = maxMb;
   const params = { max }; // fills {{max}} in deck.hint and in the size error
   const uploading = progress !== null;
+
+  async function download() {
+    if (downloading) return;
+    setDownloading(true);
+    setError("");
+    try {
+      const res = await fetch(api.deckDownloadUrl, { credentials: "include" });
+      if (res.status === 404 || res.status === 410) {
+        const body = await res.json().catch(() => ({}));
+        setError(
+          body.detail === "deck_expired"
+            ? t("deck.expired" )
+            : t("deck.notFound", "Дек не знайдено.")
+        );
+        onChanged();   // обновить meta: карточка деку исчезнет, если бэкенд уже считает его удалённым
+        return;
+      }
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = deck?.file_name || "deck.pdf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError(t("deck.downloadError", "Не вдалося завантажити файл."));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function handleFile(file: File) {
     if (locked || uploading) return;
@@ -95,7 +128,13 @@ export default function DeckUpload({ deck, onChanged, locked = false, maxMb }: P
         </Alert>
       )}
 
-      {deck && (
+      {deck && deck.available === false && (
+          <Alert severity="info">
+            {t("deck.expiredInfo", "Файл деку автоматично видалено через 24 години після завантаження (GDPR). Тизер уже створено, за потреби завантажте дек заново.")}
+          </Alert>
+        )}
+
+      {deck && deck.available !== false && (
         <Paper variant="outlined" sx={{ p: 2, bgcolor: locked ? "#fafafa" : "background.paper" }}>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
             <PictureAsPdfIcon color="error" fontSize="large" />
@@ -108,7 +147,7 @@ export default function DeckUpload({ deck, onChanged, locked = false, maxMb }: P
             </Box>
             <CheckCircleOutlineIcon color="success" />
 
-            <Button component={Link} href={api.deckDownloadUrl} startIcon={<DownloadIcon />} size="small">
+            <Button onClick={() => void download()} disabled={downloading || uploading} startIcon={<DownloadIcon />} size="small">
               {t("deck.download")}
             </Button>
 

@@ -8,7 +8,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-
+from .utils import deck_file_exists
 from ..analytics.services import can_replace_deck, start_teaser_job
 from ..documents.models import (TeaserStatus, PitchDeckDeletionReason, Teaser,
                                 PitchDeckProcessingState, PitchDeck, DECK_DOWNLOAD_NAME)
@@ -98,28 +98,25 @@ class DeckDownloadView(APIView):
     """GET /api/profile/deck/download/ — скачивание своего PDF-файла владельцем."""
 
     permission_classes = [permissions.IsAuthenticated]
-
+    
     def get(self, request):
         profile = getattr(request.user, "startup_profile", None)
         if not profile:
-            return Response(status=status.HTTP_404_NOT_FOUND)
-
-        pitch_deck = (
-            profile.pitch_decks.filter(deleted_at__isnull=True)
-            .order_by("-uploaded_at")
-            .first()
-        )
+            return Response({"detail": "profile_not_found"}, status=status.HTTP_404_NOT_FOUND)
+        
+        decks = profile.pitch_decks.order_by("-uploaded_at")
+        pitch_deck = decks.filter(deleted_at__isnull=True).first()
+        
         if pitch_deck is None or not pitch_deck.file:
-            return Response(status=status.HTTP_404_NOT_FOUND)
-
+            latest = decks.first()
+            if latest and latest.deletion_reason == PitchDeckDeletionReason.AUTO_24H:
+                return Response({"detail": "deck_expired"}, status=status.HTTP_410_GONE)
+            return Response({"detail": "deck_not_found"}, status=status.HTTP_404_NOT_FOUND)
+        
         try:
             file_handle = pitch_deck.file.open("rb")
         except (FileNotFoundError, OSError):
-            return Response(status=status.HTTP_404_NOT_FOUND)
-
-        return FileResponse(
-            file_handle,
-            content_type="application/pdf",
-            as_attachment=True,
-            filename=DECK_DOWNLOAD_NAME,
-        )
+            return Response({"detail": "deck_expired"}, status=status.HTTP_410_GONE)
+        
+        return FileResponse(file_handle, content_type="application/pdf",
+                            as_attachment=True, filename=DECK_DOWNLOAD_NAME)

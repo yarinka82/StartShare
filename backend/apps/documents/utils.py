@@ -50,3 +50,13 @@ def _provider_configured(provider_id: str) -> bool:
             for name in ("AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT")
         )
     return False
+
+
+
+def deck_file_exists(pitch_deck) -> bool:
+    if not pitch_deck or pitch_deck.deleted_at is not None or not pitch_deck.file:
+        return False
+    try:
+        return pitch_deck.file.storage.exists(pitch_deck.file.name)
+    except Exception:
+        return False

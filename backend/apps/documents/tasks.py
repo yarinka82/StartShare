@@ -154,17 +154,18 @@ def purge_expired_decks():
         deleted_at__isnull=True,
         keep_original=False,
     )
-
-    for deck in expired_decks:
+    
+    purged = 0
+    for deck in expired_decks.iterator():
         if deck.file:
             deck.file.delete(save=False)
-
         deck.deleted_at = now
         deck.deletion_reason = PitchDeckDeletionReason.AUTO_24H
         deck.storage_key = None
         deck.save(update_fields=["deleted_at", "deletion_reason", "storage_key"])
-
-    logger.info("Purged %d expired pitch deck files.", expired_decks.count())
+        purged += 1
+    
+    logger.info("Purged %d expired pitch deck files.", purged)
     
     expired_drafts = StartupProfile.objects.filter(
         status="DRAFT",

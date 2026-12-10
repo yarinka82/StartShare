@@ -41,6 +41,7 @@ interface ConfigDto {
   draft_expiry_days: NumField;
   min_digest_cards: NumField;
   max_digest_cards: NumField;
+  digest_enabled: boolean;
   intro_request_expiry_days: NumField;
   intro_reminder_days: number;
   card_active_days: number;
@@ -338,6 +339,29 @@ export default function StaffConfigPage() {
           <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#17407a", mb: 2 }}>
             🎯 {t("staff.config.matchingSection", "Правила тижневого дайджесту та знайомств")}
           </Typography>
+          <Box sx={{ bgcolor: "#f8fafc", p: 2, borderRadius: 2, border: "1px solid #e2e8f0", mb: 2.5 }}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={config.digest_enabled}
+                onChange={(e) => setConfig({ ...config, digest_enabled: e.target.checked })}
+                color="primary"
+              />
+            }
+            label={
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {t("staff.config.digestToggle", "Увімкнути тижневий дайджест (DIGEST_ENABLED)")}
+              </Typography>
+            }
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, ml: 4 }}>
+            {t(
+              "staff.config.digestHint",
+              "Якщо вимкнено: листи не надсилаються, а мітка «У дайджесті» та фільтр «Тільки з дайджесту» зникають із стрічки. Перший дайджест піде в найближчий понеділок після вмикання (пропущені тижні не надолужуються)."
+            )}
+          </Typography>
+        </Box>
+
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2.5 }}>
             <TextField
               label={t("staff.config.minDigestCards", "Мін. карток для відправки")}

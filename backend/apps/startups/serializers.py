@@ -7,6 +7,7 @@ from apps.documents.serializers import DeckSerializer
 from common.models import Sector, Stage, BusinessModel, Country
 from apps.startups.models import StartupProfile, StartupPrivateDetails, StartupProfileRemovedBy
 from common.validators import get_max_deck_size_mb
+from apps.documents.models import PitchDeckDeletionReason
 
 REQUIRED_FOR_COMPLETE = ("sector", "stage", "country", "amount_sought", "team_size")
 
@@ -85,10 +86,8 @@ class StartupProfileSerializer(serializers.ModelSerializer):
             "deck",
             "deck_max_mb",
             "sector",
-            "sector_other_text",
             "stage",
             "business_model",
-            "business_model_other_text",
             "country",
             "round_amount_eur",
             "amount_sought",
@@ -191,7 +190,7 @@ class StartupProfileSerializer(serializers.ModelSerializer):
         missing = []
         
         # 1. Обов'язкові довідники
-        for field in ["sector", "stage", "country"]:
+        for field in ["sector", "stage", "business_model", "country"]:
             try:
                 val = getattr(obj, field)
             except ObjectDoesNotExist:
@@ -200,14 +199,7 @@ class StartupProfileSerializer(serializers.ModelSerializer):
             if not val or not getattr(val, "is_active", True):
                 missing.append(field)
         
-        # 2. М'який критерій business_model
-        if getattr(obj, "business_model_id", None):
-            try:
-                bm = obj.business_model
-                if not bm or not bm.is_active:
-                    missing.append("business_model")
-            except ObjectDoesNotExist:
-                missing.append("business_model")
+
         
         # 3. Сума раунду
         if not obj.round_amount_eur or obj.round_amount_eur <= 0:
@@ -245,7 +237,24 @@ class StartupProfileSerializer(serializers.ModelSerializer):
             missing.append("deck")
         
         return missing
-
+    
+    def get_deck(self, obj):
+        latest = obj.pitch_decks.order_by("-uploaded_at").first()
+        if latest is None:
+            return None
+        if latest.deleted_at is None and latest.file:
+            data = dict(DeckSerializer(latest).data)
+            data["available"] = True
+            return data
+        if latest.deletion_reason == PitchDeckDeletionReason.AUTO_24H:
+            return {
+                "file_name": latest.file_name,
+                "size": latest.size,
+                "uploaded_at": latest.uploaded_at,
+                "available": False,
+            }
+        return None
+    
     def get_is_complete(self, obj) -> bool:
         return len(self.get_missing_fields(obj)) == 0
     

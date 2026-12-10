@@ -62,6 +62,10 @@ def build_digest_for_mandate(mandate, *, now=None):
 
 @shared_task
 def generate_weekly_digests():
+    if not PlatformConfig.get_solo().digest_enabled:
+        logger.info("Digest disabled, skipping")
+        return "Digest disabled, skipped."
+    
     now = timezone.now()
     mandates = Mandate.objects.filter(
         is_current=True, investor_profile__user__is_active=True,

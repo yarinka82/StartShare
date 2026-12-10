@@ -138,9 +138,9 @@ def build_draft(pitch_deck):
 
     # 3. Формируем контекст формы стартапа из связанных довідників
     form = {
-        "sector": get_ref_name(getattr(profile, "sector", None), "sector_other_text"),
+        "sector": get_ref_name(getattr(profile, "sector", None)),
         "stage": get_ref_name(getattr(profile, "stage", None)),
-        "business_model": get_ref_name(getattr(profile, "business_model", None), "business_model_other_text"),
+        "business_model": get_ref_name(getattr(profile, "business_model", None)),
         "country": get_ref_name(getattr(profile, "country", None)),
     }
 

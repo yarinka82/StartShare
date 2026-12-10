@@ -105,10 +105,16 @@ def _decode(cursor: str):
 
 
 
-def get_feed_page(mandate, filters: FeedFilters | None = None, *, cursor=None, limit=PAGE_SIZE) -> FeedPage:
+def get_feed_page(mandate, filters: FeedFilters | None = None, *, cursor=None,
+                  limit=PAGE_SIZE, digest_enabled: bool = True) -> FeedPage:
     """Лента: все подходящие, новые сверху, курсорная пагинация (keyset по went_live_at, id)."""
     filters = filters or FeedFilters()
-    digest = Digest.objects.filter(investor_profile=mandate.investor_profile).order_by("-period_start").first()
+    # при выключенном дайджесте не ходим в таблицу дайджестов вообще
+    digest = None
+    if digest_enabled:
+        digest = (Digest.objects.filter(investor_profile=mandate.investor_profile)
+                  .order_by("-period_start").first())
+
     qs = candidates_qs(mandate, digest=digest)
 
     if filters.sectors:
@@ -119,7 +125,7 @@ def get_feed_page(mandate, filters: FeedFilters | None = None, *, cursor=None, l
         qs = qs.filter(country_id__in=filters.countries)
     if filters.only_new:
         qs = qs.filter(is_new=True)
-    if filters.only_digest:
+    if filters.only_digest and digest_enabled:
         qs = qs.filter(in_digest=True)
 
     qs = qs.order_by("-went_live_at", "-id")

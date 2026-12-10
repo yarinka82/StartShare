@@ -1,7 +1,6 @@
 from rest_framework import serializers
 
 from common.models import BusinessModel, Country, Sector, Stage
-
 from .models import Mandate, InvestorProfile, InvestorType, DeclineReason
 
 

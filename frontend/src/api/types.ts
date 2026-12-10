@@ -32,6 +32,7 @@ export interface Deck {
   uploaded_at: string;
   processing_status?: string; 
   keep_original?: boolean;
+  available?: boolean;
 }
 
 export interface Profile {
@@ -82,7 +83,6 @@ export interface MandateInput {
   check_min_eur: string;
   check_max_eur: string;
 }
-
 
 export interface InvestorState {
   status_confirmed: boolean;
@@ -152,7 +152,10 @@ export type FeedCardDto = {
   match_reasons: string[]; is_new: boolean; in_digest: boolean; went_live_at: string | null;
 };
 
-export type FeedPageDto = { items: FeedCardDto[]; next_cursor: string | null; has_mandate: boolean };
+export type FeedPageDto = { items: FeedCardDto[];
+                            digest_enabled: boolean;
+                            next_cursor: string | null;
+                            has_mandate: boolean };
 
 export type FeedFilters = { sector: string[];
   stage: string[]; country: string[]; onlyNew: boolean; onlyDigest: boolean };

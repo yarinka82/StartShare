@@ -24,6 +24,7 @@ class PlatformConfigSerializer(serializers.ModelSerializer):
             "draft_expiry_days",
             "min_digest_cards",
             "max_digest_cards",
+            "digest_enabled",
             "intro_request_expiry_days",
             "intro_reminder_days",
             "card_active_days",
@@ -33,8 +34,6 @@ class PlatformConfigSerializer(serializers.ModelSerializer):
             "updated_at",
             "ai_providers",
             "data_access_log_retention_months",
-            "updated_at",
-            "ai_providers",
             "access_log_count",
             "access_log_oldest",
         ]

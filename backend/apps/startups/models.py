@@ -50,7 +50,6 @@ class StartupProfile(models.Model):
         related_name="+",
         db_index=False,
     )
-    sector_other_text = models.CharField(max_length=100, null=True, blank=True)
 
     stage = models.ForeignKey(
         Stage,
@@ -69,7 +68,6 @@ class StartupProfile(models.Model):
         db_column="business_model_code",
         related_name="+",
     )
-    business_model_other_text = models.CharField(max_length=100, null=True, blank=True)
 
     country = models.ForeignKey(
         Country,
@@ -105,14 +103,7 @@ class StartupProfile(models.Model):
                 condition=Q(status__in=StartupProfileStatus.values),
                 name="chk_startup_profiles_status",
             ),
-            models.CheckConstraint(
-                condition=Q(sector_other_text__isnull=True) | Q(sector="other"),
-                name="chk_startup_profiles_sector_other",
-            ),
-            models.CheckConstraint(
-                condition=Q(business_model_other_text__isnull=True) | Q(business_model="other"),
-                name="chk_startup_profiles_bm_other",
-            ),
+
             models.CheckConstraint(
                 condition=(Q(round_amount_eur__isnull=True) | Q(round_amount_eur__gt=0))
                 & (Q(mrr_eur__isnull=True) | Q(mrr_eur__gte=0)),
@@ -128,6 +119,7 @@ class StartupProfile(models.Model):
                 | Q(
                     sector__isnull=False,
                     stage__isnull=False,
+                    business_model__isnull=False,
                     country__isnull=False,
                     round_amount_eur__isnull=False,
                     team_size__isnull=False,

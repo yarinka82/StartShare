@@ -42,7 +42,7 @@ export default function CompanyPage() {
           />
           <SelectField name="sector" items={dicts.sectors} kind="sectors" />
           <SelectField name="stage" items={dicts.stages} kind="stages" />
-          <SelectField name="business_model" items={dicts.business_models} kind="businessModels" optional />
+          <SelectField name="business_model" items={dicts.business_models} kind="businessModels"  />
           <SelectField name="country" items={dicts.countries} kind="countries" />
           <NumberField name="amount_sought" eur required />
           <NumberField name="team_size" required />

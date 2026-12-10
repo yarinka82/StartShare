@@ -10,10 +10,12 @@ class Migration(migrations.Migration):
         ('investors', '0010_declinereason_investortype_and_more'),
         ('startups', '0007_delete_report'),
     ]
-
+    
     operations = [
-        migrations.CreateModel(
-            name='PlatformConfig',
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.CreateModel(
+                    name='PlatformConfig',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('data_access_log_retention_months', models.PositiveSmallIntegerField(default=24)),
@@ -33,21 +35,13 @@ class Migration(migrations.Migration):
                 ('survey_day_second', models.PositiveSmallIntegerField(default=30)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
             ],
-            options={
-                'verbose_name': 'Platform Configuration',
-                'db_table': 'platform_config',
-            },
-        ),
-        migrations.DeleteModel(
-            name='DeclineReason',
-        ),
-        migrations.DeleteModel(
-            name='InvestorType',
-        ),
-        migrations.DeleteModel(
-            name='ReportType',
-        ),
-        migrations.DeleteModel(
-            name='RiskCategory',
+                    options={'verbose_name': 'Platform Configuration', 'db_table': 'platform_config'},
+                ),
+                migrations.DeleteModel(name='DeclineReason'),
+                migrations.DeleteModel(name='InvestorType'),
+                migrations.DeleteModel(name='ReportType'),
+                migrations.DeleteModel(name='RiskCategory'),
+            ],
+            database_operations=[],
         ),
     ]
