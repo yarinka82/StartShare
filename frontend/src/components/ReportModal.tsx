@@ -40,7 +40,8 @@ const REPORT_REASONS = [
 export default function ReportModal({ open, onClose, startupPublicId }: Props) {
   const { t } = useTranslation();
   const { user } = useAuth();
-
+  const MIN_EXPLANATION = 10;
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("fraud_scam");
   const [explanation, setExplanation] = useState("");
   const [name, setName] = useState(user?.email ? user.email.split("@")[0] : "");
@@ -52,8 +53,18 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
 
   const handleSubmit = async () => {
     setError(null);
-    if (!email || !explanation || !goodFaith) {
+    setFieldErrors({});
+    if (!email || !explanation.trim() || !goodFaith) {
       setError(t("dsa.requiredFields", "Будь ласка, заповніть усі обов'язкові поля."));
+      return;
+    }
+    if (explanation.trim().length < MIN_EXPLANATION) {
+      setFieldErrors({
+        explanation: t("dsa.explanationTooShort", {
+          min: MIN_EXPLANATION,
+          defaultValue: "Будь ласка, вкажіть більш детальне обґрунтування (мінімум {{min}} символів).",
+        }),
+      });
       return;
     }
 
@@ -68,19 +79,23 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
         declaration_good_faith: goodFaith,
       });
 
-      setSuccess(true);
-      setTimeout(() => {
-        setSuccess(false);
-        onClose();
-      }, 2000);
-    } catch (err: any) {
-      // Автоматичний парсинг помилок з бекенду
-      const p = parseError(err);
-      setError(p.detail || errorText(t, p.detail) || "Помилка при надсиланні скарги.");
-    } finally {
-      setBusy(false);
-    }
-  };
+    setSuccess(true);
+        setTimeout(() => { setSuccess(false); onClose(); }, 2000);
+      } catch (err) {
+        const p = parseError(err);
+        const fe: Record<string, string> = {};
+        for (const [key, value] of Object.entries(p.fields ?? {})) {
+          const first = Array.isArray(value) ? value[0] : value;
+          if (first) fe[key] = errorText(t, String(first), { min: MIN_EXPLANATION });
+        }
+        setFieldErrors(fe);
+        if (Object.keys(fe).length === 0) {
+          setError(p.detail ? errorText(t, p.detail) : t("dsa.submitError", "Помилка при надсиланні скарги."));
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -118,12 +133,11 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
 
             <TextField
               label={t("dsa.explanationLabel", "Обґрунтування скарги *")}
-              multiline
-              rows={3}
-              required
-              fullWidth
+              multiline rows={3} required fullWidth
               value={explanation}
-              onChange={(e) => setExplanation(e.target.value)}
+              onChange={(e) => { setExplanation(e.target.value); setFieldErrors((f) => ({ ...f, explanation: "" })); }}
+              error={!!fieldErrors.explanation}
+              helperText={fieldErrors.explanation || `${explanation.trim().length}/${MIN_EXPLANATION}+`}
               placeholder={t("dsa.explanationPlaceholder", "Опишіть, чому цей контент є неправдивим або порушує правила...")}
             />
 

@@ -4,11 +4,13 @@ Seeds all reference dictionaries into the database (idempotent):
 - Sectors
 - Stages
 - Business Models
+-REPORT TYPES
 - Investor Types
 """
 
 from django.core.management.base import BaseCommand
 from common.models import BusinessModel, Country, Sector, Stage
+from apps.accounts.models import ReportType
 from apps.investors.models import DeclineReason, InvestorType
 
 # ------------------ 1. COUNTRIES ------------------
@@ -96,6 +98,15 @@ BUSINESS_MODELS_INITIAL = [
     ("other", "Sonstiges", "Other", 99, True),
 ]
 
+# ------------------ 5. REPORT TYPES (DSA «Melden») ------------------
+REPORT_TYPES_INITIAL = [
+    # (code, name_de, name_en, sort_order); коды совпадают с REPORT_REASONS на фронте
+    ("fraud_scam", "Betrug / Scam", "Fraud / scam", 10),
+    ("misleading_metrics", "Irreführende Kennzahlen", "Misleading metrics", 20),
+    ("ip_infringe", "Verletzung von Urheber- oder Schutzrechten", "Intellectual property infringement", 30),
+    ("illegal_content", "Rechtswidrige Inhalte", "Illegal content", 40),
+    ("other", "Sonstiges", "Other", 99),
+]
 
 
 # ------------------ 6. INVESTOR TYPES ------------------
@@ -112,23 +123,27 @@ DECLINE_REASONS_INITIAL = [
     # code, name_de, name_en, sort_order
     ("sector", "Branche passt nicht", "Sector does not fit", 10),
     ("stage", "Phase passt nicht", "Stage does not fit", 20),
-    ("country", "Country passt nicht", "Country does not fit", 30),
+    ("country", "Land passt nicht", "Country does not fit", 30),
     ("ticket", "Ticketgröße passt nicht", "Ticket size does not fit", 40),
     ("team", "Team überzeugt nicht", "Team is not convincing", 50),
     ("metrics", "Kennzahlen überzeugen nicht", "Metrics are not convincing", 60),
     ("other", "Sonstiges", "Other", 70),
 ]
 
-for code, name_de, name_en, sort_order in DECLINE_REASONS_INITIAL:
-    DeclineReason.objects.update_or_create(
-        code=code,
-        defaults={"name_de": name_de, "name_en": name_en, "sort_order": sort_order, "is_active": True},
-    )
+
 
 class Command(BaseCommand):
     help = "Seeds all reference dictionaries (idempotent)."
 
     def handle(self, *args, **options):
+        
+        for code, name_de, name_en, sort_order in DECLINE_REASONS_INITIAL:
+            DeclineReason.objects.update_or_create(
+                code=code,
+                defaults={"name_de": name_de, "name_en": name_en, "sort_order": sort_order, "is_active": True},
+            )
+        self.stdout.write(self.style.SUCCESS(f"✓ Seeded {len(DECLINE_REASONS_INITIAL)} DECLINE_REASONS"))
+        
         # 1. Countries
         for code, name_de, name_en, sort_order in COUNTRIES_INITIAL:
             Country.objects.update_or_create(
@@ -182,7 +197,19 @@ class Command(BaseCommand):
                 },
             )
         self.stdout.write(self.style.SUCCESS(f"✓ Seeded {len(BUSINESS_MODELS_INITIAL)} Business Models"))
-
+        
+        # 5. Report Types
+        for code, name_de, name_en, sort_order in REPORT_TYPES_INITIAL:
+            ReportType.objects.update_or_create(
+                code=code,
+                defaults={
+                    "name_de": name_de,
+                    "name_en": name_en,
+                    "sort_order": sort_order,
+                    "is_active": True,
+                },
+            )
+        self.stdout.write(self.style.SUCCESS(f"✓ Seeded {len(REPORT_TYPES_INITIAL)} Report Types"))
 
 
         # 6. Investor Types

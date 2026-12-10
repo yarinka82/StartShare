@@ -490,6 +490,7 @@
     "goodFaithDeclaration": "I confirm, to the best of my knowledge and belief, that the information provided is correct and complete (Art. 16(2)(d) DSA).",
     "submitBtn": "Submit Report",
     "requiredFields": "Please complete all required fields and confirm the statement.",
+    "explanationTooShort": "Please provide a more detailed explanation (at least {{min}} characters).",
     "successMessage": "Thank you! Your report has been received. A confirmation has been sent to your email address.",
     "reasons": {
       "fraud_scam": "Fraud / False Information",

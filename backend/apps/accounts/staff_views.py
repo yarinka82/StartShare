@@ -1,7 +1,11 @@
 from django.core.mail import send_mail
 from django.db.models import Prefetch
 from django.utils import timezone
+from django.db import IntegrityError
 from django.utils.dateparse import parse_date
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 from rest_framework import permissions, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -26,6 +30,10 @@ from apps.investors.models import Mandate
 from common.serializers import PlatformConfigSerializer
 from config import settings
 from apps.startups.models import StartupProfile
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class IsStaff(permissions.BasePermission):
@@ -445,105 +453,104 @@ class StaffAccessLogView(APIView):
         return paginator.get_paginated_response(data)
 
 
+MIN_DESCRIPTION_LEN = 10
+
+
+def _find_profile(public_id):
+    """Профиль по public_id; либо по public_id слепой карточки (Introduction)."""
+    try:
+        profile = StartupProfile.objects.filter(public_id=public_id).first()
+        if profile:
+            return profile
+        from apps.investors.models import Introduction
+        intro = (
+            Introduction.objects.filter(public_id=public_id)
+            .select_related("startup_profile")
+            .first()
+        )
+        return intro.startup_profile if intro else None
+    except (ValueError, DjangoValidationError):   # public_id не похож на UUID
+        return None
+
 
 class SubmitReportView(APIView):
     """
     POST /api/startups/<public_id>/report/
-    Фіксує скаргу інвестора на профіль за ст. 16 DSA.
+    Фіксує скаргу на профіль за ст. 16 DSA.
+    Ошибки отдаются кодами (списком по полю) — тексты переводит фронт.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, public_id):
-        profile = None
+        profile = _find_profile(public_id)
+        if profile is None:
+            return Response({"detail": "startup_not_found"}, status=status.HTTP_404_NOT_FOUND)
 
-        # 1. Пробуємо знайти напряму за ID чи public_id стартапу
-        if str(public_id).isdigit():
-            profile = StartupProfile.objects.filter(pk=int(public_id)).first()
-        else:
-            profile = StartupProfile.objects.filter(public_id=public_id).first()
-
-        # 🚀 2. Якщо це UUID зі сліпої картки дайджесту — знаходимо через Introduction:
-        if not profile:
-            try:
-                from apps.investors.models import Introduction
-                intro = Introduction.objects.filter(public_id=public_id).select_related("startup_profile").first()
-                if intro:
-                    profile = intro.startup_profile
-            except Exception:
-                pass
-
-        if not profile:
-            return Response({"detail": "Startup not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        # Захист від повторної скарги від того самого юзера (UniqueConstraint)
         if Report.objects.filter(startup_profile=profile, reporter_user=request.user).exists():
-            return Response(
-                {"detail": "Ви вже надіслали скаргу на цей профіль. Вона перебуває на розгляді."},
-                status=status.HTTP_409_CONFLICT,
+            return Response({"detail": "report_already_submitted"}, status=status.HTTP_409_CONFLICT)
+
+        # Поддерживаем обе пары имён полей (description/explanation, report_type_code/reason_category)
+        data = request.data
+        description = str(data.get("description") or data.get("explanation") or "").strip()
+        type_code = str(data.get("report_type_code") or data.get("reason_category") or "other").strip()
+
+        errors = {}
+        if not data.get("declaration_good_faith"):
+            errors["declaration_good_faith"] = ["good_faith_required"]
+        if len(description) < MIN_DESCRIPTION_LEN:
+            errors["explanation"] = ["explanation_too_short"]
+
+        # Справочник типов жалоб меняем только мы: пользовательский код не создаёт записей
+        report_type = ReportType.objects.filter(code=type_code, is_active=True).first()
+        if report_type is None:
+            errors["report_type_code"] = ["unknown_report_type"]
+
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            report = Report.objects.create(
+                startup_profile=profile,
+                reporter_user=request.user,
+                report_type=report_type,
+                description=description,
+                status=ReportStatus.OPEN,
             )
+        except IntegrityError:   # два быстрых клика: сработал uq_reports_reporter
+            return Response({"detail": "report_already_submitted"}, status=status.HTTP_409_CONFLICT)
 
-        # 3. Підтримуємо обидві назви полів (explanation / description та reason_category / report_type_code)
-        description = (
-            request.data.get("description")
-            or request.data.get("explanation")
-            or ""
-        ).strip()
-
-        type_code = (
-            request.data.get("report_type_code")
-            or request.data.get("reason_category")
-            or "other"
-        )
-
-        good_faith = request.data.get("declaration_good_faith", False)
-        if not good_faith:
-            return Response(
-                {"declaration_good_faith": "Підтвердження сумлінності є обов'язковим за ст. 16 DSA."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if len(description) < 10:
-            return Response(
-                {"explanation": "Будь ласка, вкажіть більш детальне обґрунтування (мінімум 10 символів)."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Знаходимо або створюємо тип скарги
-        report_type = ReportType.objects.filter(code=type_code).first()
-        if not report_type:
-            report_type, _ = ReportType.objects.get_or_create(
-                code=type_code,
-                defaults={"code": type_code.capitalize()}
-            )
-
-        # 4. Створюємо скаргу
-        report = Report.objects.create(
-            startup_profile=profile,
-            reporter_user=request.user,
-            report_type=report_type,
-            description=description,
-            status=ReportStatus.OPEN,
-        )
-
-        # 5. Обов'язкове миттєве підтвердження на e-mail за ст. 16.5 DSA
-        recipient_email = request.data.get("reporter_email") or request.user.email
+        # Обов'язкове підтвердження за ст. 16.5 DSA
+        recipient_email = self._recipient_email(request)
         try:
             send_mail(
                 subject="Start Share: Bestätigung Ihrer Meldung (Art. 16 DSA)",
                 message=(
-                    f"Guten Tag,\n\n"
+                    "Guten Tag,\n\n"
                     f"wir haben Ihre Meldung bezüglich des Profils #{profile.public_id} erhalten "
-                    f"und werden diese unverzüglich im Rahmen unserer gesetzlichen Pflichten nach dem Digital Services Act prüfen.\n\n"
+                    "und werden diese unverzüglich im Rahmen unserer gesetzlichen Pflichten "
+                    "nach dem Digital Services Act prüfen.\n\n"
                     f"Meldungs-ID: #{report.id}\n\n"
-                    f"Mit freundlichen Grüßen,\nStart Share Compliance Team"
+                    "Mit freundlichen Grüßen,\nStart Share Compliance Team"
                 ),
                 from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "compliance@startshare.de"),
                 recipient_list=[recipient_email],
-                fail_silently=True,
+                fail_silently=False,
             )
         except Exception:
-            pass
+            logger.exception("DSA confirmation email failed for report_id=%s", report.id)
 
         return Response({"status": "received", "report_id": report.id}, status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _recipient_email(request) -> str:
+        """Адрес из формы, если он валиден; иначе e-mail аккаунта."""
+        candidate = str(request.data.get("reporter_email") or "").strip()
+        if candidate:
+            try:
+                validate_email(candidate)
+                return candidate
+            except DjangoValidationError:
+                pass
+        return request.user.email
     
     

@@ -471,6 +471,7 @@
     "modalIntro": "Gemäß Art. 16 Digital Services Act (DSA) können Sie mutmaßlich rechtswidrige oder irreführende Inhalte dieses Profils beanstanden.",
     "reasonLabel": "Meldekategorie *",
     "explanationLabel": "Begründung der Meldung *",
+    "explanationTooShort": "Bitte geben Sie eine ausführlichere Begründung an (mindestens {{min}} Zeichen).",
     "explanationPlaceholder": "Bitte beschreiben Sie genau, warum dieser Inhalt rechtswidrig oder irreführend ist...",
     "nameLabel": "Ihr Name",
     "emailLabel": "Kontakt-E-Mail *",

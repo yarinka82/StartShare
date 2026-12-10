@@ -8,6 +8,8 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStaffList } from "./useStaffList";
+import {api} from "../api/client";
+import {ApiError} from "../teaser";
 
 type Decision = "no_action" | "profile_hidden" | "profile_removed";
 type StatusTab = "OPEN" | "RESOLVED" | "ALL";
@@ -64,20 +66,14 @@ export default function StaffModerationPage() {
     setBusy(true);
     setDialogError(null);
     try {
-      const res = await fetch(`/api/auth/staff/reports/${selected.id}/decide/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ decision, decision_note: note.trim() }),
+      await api.decideReport(selected.id, {
+        decision,
+        decision_note: note.trim(),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || t("staff.moderation.decideError", "Не вдалося зберегти рішення. Спробуйте ще раз."));
-      }
       setSelected(null);
       void reload();
     } catch (e) {
-      setDialogError((e as Error).message); // the dialog stays open, the note is not lost
+      setDialogError(e instanceof ApiError ? e.message : t("staff.moderation.decideError"));
     } finally {
       setBusy(false);
     }

@@ -15,7 +15,12 @@ export class ApiError extends Error {
   status: number;
   data: unknown;
   constructor(status: number, data: unknown) {
-    super(`API error ${status}`);
+    const message =
+      data && typeof data === "object" && "detail" in data
+        ? String((data as { detail: string }).detail)
+        : `API error ${status}`;
+    super(message);
+    this.name = "ApiError";
     this.status = status;
     this.data = data;
   }
@@ -134,7 +139,8 @@ export const api = {
   // investorProfile: () => request<InvestorProfile | null>("/api/investor/profile/"),
   saveInvestorProfile: (body: InvestorProfileInput) =>
     request<InvestorProfile>("/api/investor/profile/", "PUT", body),
-
+  decideReport: (reportId: number, body: { decision: string; decision_note: string }) =>
+    request<{ detail?: string }>(`/api/auth/staff/reports/${reportId}/decide/`, "POST", body),
   submitReport: (startupPublicId: string, data: ReportPayload) =>
     request<{ status: string; report_id: string }>(
       `/api/startups/${startupPublicId}/report/`,
