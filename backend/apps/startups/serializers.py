@@ -1,3 +1,5 @@
+import os
+
 from django.utils import timezone
 from decimal import Decimal
 from django.core.exceptions import ObjectDoesNotExist
@@ -118,14 +120,7 @@ class StartupProfileSerializer(serializers.ModelSerializer):
         if value not in ALLOWED_TRANSITIONS.get(current, set()):
             raise serializers.ValidationError("invalid_status_transition")
         return value
-    
-    def get_deck(self, obj) -> "dict | None":
-        """Возвращает текущий активный дек стартапа."""
-        active_deck = obj.pitch_decks.filter(deleted_at__isnull=True).order_by("-uploaded_at").first()
-        if active_deck and active_deck.file:
-            return DeckSerializer(active_deck).data
-        return None
-    
+        
     def get_deck_max_mb(self, obj) -> int:
         return get_max_deck_size_mb()
     
@@ -198,9 +193,7 @@ class StartupProfileSerializer(serializers.ModelSerializer):
             
             if not val or not getattr(val, "is_active", True):
                 missing.append(field)
-        
-
-        
+      
         # 3. Сума раунду
         if not obj.round_amount_eur or obj.round_amount_eur <= 0:
             missing.append("amount_sought")
@@ -242,14 +235,16 @@ class StartupProfileSerializer(serializers.ModelSerializer):
         latest = obj.pitch_decks.order_by("-uploaded_at").first()
         if latest is None:
             return None
+        
         if latest.deleted_at is None and latest.file:
             data = dict(DeckSerializer(latest).data)
             data["available"] = True
             return data
+        
         if latest.deletion_reason == PitchDeckDeletionReason.AUTO_24H:
             return {
-                "file_name": latest.file_name,
-                "size": latest.size,
+                "file_name": os.path.basename(latest.file.name) if latest.file else "",
+                "size": latest.file_size_bytes,
                 "uploaded_at": latest.uploaded_at,
                 "available": False,
             }
