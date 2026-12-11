@@ -9,6 +9,7 @@ import MandateHistoryModal from "../components/MandateHistoryModal";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import {
     Alert, Box, Button, Chip, CircularProgress, InputAdornment, Paper, Snackbar, Stack, TextField, Typography,
+    useMediaQuery, useTheme,
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,6 +46,8 @@ const toForm = (m: Mandate | null): MandateInput =>
 
 export default function MandatePage() {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { state, dicts, profile, setMandate } = useInvestor();
   const initial = state.mandate;
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -118,30 +121,28 @@ export default function MandatePage() {
   const ticketAdornment = <InputAdornment position="end">{t("common.eur")}</InputAdornment>;
 
   return (
-    <Stack spacing={3}>
-    {/* ШАПКА З КНОПКОЮ ІСТОРІЇ ВЕРСІЙ МАНДАТУ */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 2 }}>
+    <Stack spacing={{ xs: 2, sm: 3 }}>
+      <Box sx={{
+        display: "flex", flexDirection: { xs: "column", sm: "row" },
+        justifyContent: "space-between", alignItems: { xs: "stretch", sm: "flex-start" }, gap: 2,
+      }}>
         <Box>
-          <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 800, color: "#0b2142" }}>
+          <Typography variant="h4" component="h1" gutterBottom
+            sx={{ fontWeight: 800, color: "#0b2142", fontSize: { xs: "1.5rem", sm: "2.125rem" }, lineHeight: 1.2 }}>
             {t("investor.mandate.title")}
           </Typography>
           <Typography color="text.secondary">{t("investor.mandate.intro")}</Typography>
         </Box>
 
         {/* КНОПКА ВІДКРИТТЯ ІСТОРІЇ МАНДАТУ */}
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<HistoryIcon />}
-          onClick={() => setHistoryOpen(true)}
-          sx={{
-            textTransform: "none",
-            fontWeight: 600,
-            color: "text.secondary",
-            borderColor: "divider",
-            "&:hover": { borderColor: "#17407a", color: "#17407a" },
-          }}
-        >
+    <Button
+      variant="outlined" size="small" startIcon={<HistoryIcon />} onClick={() => setHistoryOpen(true)}
+      sx={{
+        textTransform: "none", fontWeight: 600, color: "text.secondary", borderColor: "divider",
+        alignSelf: { xs: "flex-start", sm: "auto" }, flexShrink: 0,
+        "&:hover": { borderColor: "#17407a", color: "#17407a" },
+      }}
+    >
           {t("investor.mandateHistoryBtn", "Історія версій мандату")}
         </Button>
       </Box>
@@ -177,7 +178,7 @@ export default function MandatePage() {
                   value={form.country_codes} onChange={(v) => set("country_codes", v)} optionLabel={label("countries")}
                   error={!!fieldError("country_codes")} helperText={fieldError("country_codes")}
                 />
-                <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+                <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, alignItems: "center", flexWrap: "wrap" }}>
                   <Typography variant="caption" color="text.secondary">
                     {t("investor.mandate.quickPick", "Швидко:")}
                   </Typography>
@@ -199,13 +200,13 @@ export default function MandatePage() {
                 label={t("investor.mandate.ticketMin")} value={form.check_min_eur}
                 onChange={(e) => money("check_min_eur", e.target.value)}
                 error={!!fieldError("check_min_eur")} helperText={fieldError("check_min_eur")}
-                slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: ticketAdornment } }}
+                slotProps={{ htmlInput: { inputMode: "decimal", autoComplete: "off" }, input: { endAdornment: ticketAdornment } }}
               />
               <TextField
                 label={t("investor.mandate.ticketMax")} value={form.check_max_eur}
                 onChange={(e) => money("check_max_eur", e.target.value)}
                 error={!!fieldError("check_max_eur")} helperText={fieldError("check_max_eur")}
-                slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: ticketAdornment } }}
+                slotProps={{ htmlInput: { inputMode: "decimal", autoComplete: "off" }, input: { endAdornment: ticketAdornment } }}
               />
             </Box>
             <Typography variant="caption" color="text.secondary">{t("investor.mandate.ticketHint")}</Typography>
@@ -226,24 +227,24 @@ export default function MandatePage() {
       </SectionCard>
 
       {/* sticky action bar, kept above the fixed footer */}
-      <Paper
-        elevation={0}
-        sx={{
-          position: "sticky", bottom: FOOTER_HEIGHT + 8, zIndex: 5,
-          px: { xs: 2, sm: 2.5 }, py: 1.5, borderRadius: 3,
+        <Paper
+          elevation={0}
+          sx={{
+            position: "sticky", bottom: FOOTER_HEIGHT + 8, zIndex: 5,
+            px: { xs: 1.5, sm: 2.5 }, py: { xs: 1, sm: 1.5 }, borderRadius: 3,
           border: "1px solid", borderColor: unsaved ? "warning.light" : "divider",
           borderLeft: "4px solid",
           borderLeftColor: unsaved ? "warning.main" : baseline ? "success.main" : "divider",
           bgcolor: "rgba(255,255,255,0.92)", backdropFilter: "blur(8px)",
           boxShadow: "0 8px 24px rgba(16,24,40,0.12)",
-          display: "flex", gap: 1.5,
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-        }}
+        display: "flex", gap: { xs: 1, sm: 1.5 },
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: { xs: "stretch", sm: "center" },
+      }}
       >
         {/* state: what is going on with the mandate */}
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
-          {unsaved ? (
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
+        {unsaved ? (
             <>
               <FiberManualRecordIcon sx={{ fontSize: 12 }} color="warning" />
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -251,12 +252,14 @@ export default function MandatePage() {
               </Typography>
             </>
           ) : baseline && createdAt ? (
-            <>
-              <CheckCircleIcon fontSize="small" color="success" />
-              <Typography variant="body2" color="text.secondary" noWrap>
-                {t("investor.mandate.lastSaved", { date: new Date(createdAt).toLocaleString(i18n.resolvedLanguage) })}
-              </Typography>
-            </>
+              <>
+                <CheckCircleIcon fontSize="small" color="success" />
+                <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: "0.8rem", sm: "0.875rem" } }}>
+                  {t("investor.mandate.lastSaved", {
+                    date: new Date(createdAt).toLocaleString(i18n.resolvedLanguage, { dateStyle: "short", timeStyle: "short" }),
+                  })}
+                </Typography>
+              </>
           ) : (
             <Typography variant="body2" color="text.secondary">
               {t("investor.mandate.notSavedYet", "Мандат ще не збережено")}
@@ -265,15 +268,16 @@ export default function MandatePage() {
         </Stack>
 
         {/* actions: save while editing, go to the digest once everything is saved */}
-        <Stack direction="row" spacing={1} sx={{ "& > *": { flex: { xs: 1, sm: "none" } } }}>
-          {unsaved && (
-            <Button
-              color="inherit" startIcon={<RestartAltIcon />} onClick={reset} disabled={busy}
-              sx={{ textTransform: "none", color: "text.secondary" }}
-            >
-              {t("investor.mandate.reset", "Скасувати зміни")}
-            </Button>
-          )}
+      <Stack direction="row" spacing={1} sx={{ "& > *": { flex: { xs: 1, sm: "none" } } }}>
+        {unsaved && (
+          <Button
+            color="inherit" onClick={reset} disabled={busy}
+            startIcon={isMobile ? undefined : <RestartAltIcon />}
+            sx={{ textTransform: "none", color: "text.secondary" }}
+          >
+            {isMobile ? t("common.cancel", "Скасувати") : t("investor.mandate.reset", "Скасувати зміни")}
+          </Button>
+        )}
           {dirty ? (
             <Button
               variant="contained" onClick={save} disabled={busy}
@@ -297,16 +301,16 @@ export default function MandatePage() {
       <MandateHistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
         <Snackbar
-        open={savedMsg}
-        autoHideDuration={3500}
-        onClose={() => setSavedMsg(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        sx={{ bottom: { xs: FOOTER_HEIGHT + 96, sm: FOOTER_HEIGHT + 88 } }}
-      >
-        <Alert severity="success" onClose={() => setSavedMsg(false)} variant="filled">
-          {t("investor.mandate.saved")}
-        </Alert>
-      </Snackbar>
+          open={savedMsg} autoHideDuration={3500} onClose={() => setSavedMsg(false)}
+          anchorOrigin={{ vertical: isMobile ? "top" : "bottom", horizontal: isMobile ? "center" : "right" }}
+          sx={isMobile
+            ? { top: "calc(8px + env(safe-area-inset-top))", left: 8, right: 8 }
+            : { bottom: FOOTER_HEIGHT + 88 }}
+        >
+          <Alert severity="success" onClose={() => setSavedMsg(false)} variant="filled" sx={{ width: "100%" }}>
+            {t("investor.mandate.saved")}
+          </Alert>
+        </Snackbar>
     </Stack>
   );
 }

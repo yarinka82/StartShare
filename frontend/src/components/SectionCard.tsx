@@ -13,16 +13,16 @@ export default function SectionCard({ title, hint, icon, tone = "default", child
         boxShadow: "0 1px 2px rgba(16,24,40,0.04), 0 4px 12px rgba(16,24,40,0.04)",
       }}
     >
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start", mb: 2.5 }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start", mb: { xs: 2, sm: 2.5 } }}>
         {icon && (
           <Box sx={{ display: "grid", placeItems: "center", width: 36, height: 36, borderRadius: 2, bgcolor: "action.hover", color: "primary.main", flexShrink: 0 }}>
             {icon}
           </Box>
         )}
-        <Box>
-          <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>{title}</Typography>
-          {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
-        </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3, fontSize: { xs: "1.05rem", sm: "1.25rem" } }}>{title}</Typography>
+            {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+          </Box>
       </Stack>
       {children}
     </Paper>

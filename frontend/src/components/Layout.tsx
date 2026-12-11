@@ -1,6 +1,10 @@
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import LogoutIcon from "@mui/icons-material/Logout";
-import { AppBar, Box, Button, Container, Toolbar, Typography } from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import {
+  AppBar, Box, Button, Container, Divider, Drawer, IconButton, List,
+  ListItemButton, ListItemIcon, ListItemText, Toolbar, Typography, useMediaQuery, useTheme
+} from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -9,6 +13,7 @@ import AuthBackground from "./AuthBackground";
 import { FOOTER_HEIGHT } from "./footerConfig";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { UnsavedGuardProvider, useGuardedLink, useRequestLeave } from "./UnsavedGuard";
+import {useState} from "react";
 
 function LayoutShell() {
   const { t } = useTranslation();
@@ -18,10 +23,32 @@ function LayoutShell() {
   const navigate = useNavigate();
   const guardLink = useGuardedLink();
   const requestLeave = useRequestLeave();
-
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const staffArea = pathname.startsWith("/staff");
   const wide = staffArea || pathname.startsWith("/profile") || pathname.startsWith("/investor");
   const maxWidth = staffArea ? "xl" : wide ? "lg" : "md";
+
+  type NavItem = { to: string; label: string };
+  const navItems: NavItem[] =
+    user?.role === "investor"
+      ? [
+          { to: "/investor/profile", label: t("investor.profile.title", "Профіль інвестора") },
+          { to: "/investor", label: t("nav.mandate", "Мандат") },
+          { to: "/investor/feed", label: t("nav.feed", "Дайджест") },
+        ]
+      : user?.role === "startup"
+        ? [{ to: "/profile", label: t("nav.profile", "Мій профіль") }]
+        : [];
+  if (user?.role === "staff") navItems.push({ to: "/staff/dashboard", label: t("nav.staffPanel", "Адмін-панель") });
+
+  const handleLogout = () =>
+    requestLeave(async () => {
+      await logout();
+      navigate("/login");
+    });
+
 
   return (
     <Box
@@ -32,77 +59,88 @@ function LayoutShell() {
     >
       {signedOut && <AuthBackground />}
 
-      <AppBar position="relative" elevation={0} sx={{ zIndex: 1, ...(signedOut && { bgcolor: "transparent" }) }}>
-        <Toolbar sx={{ gap: 2 }}>
-          {/* 1. Logo / name */}
-          <Typography
-            variant="h6" component={RouterLink} to="/" onClick={guardLink("/")}
-            sx={{ color: "inherit", textDecoration: "none", fontWeight: 800, letterSpacing: -0.5 }}
-          >
-            {t("app.name")}
-          </Typography>
+    <AppBar position="relative" elevation={0} sx={{ zIndex: 1, ...(signedOut && { bgcolor: "transparent" }) }}>
+      <Toolbar sx={{ gap: { xs: 1, md: 2 }, px: { xs: 1.5, sm: 3 } }}>
+        {isMobile && user && (
+          <IconButton color="inherit" edge="start" aria-label={t("nav.menu", "Меню")} onClick={() => setDrawerOpen(true)}>
+            <MenuIcon />
+          </IconButton>
+        )}
 
-          {/* 2. Navigation between the logo and the languages (takes the free space) */}
-          <Box sx={{ flexGrow: 1, display: "flex", gap: 1, ml: 2 }}>
-            {user?.role === "investor" && (
-              <>
-                <Button component={RouterLink} to="/investor/profile" onClick={guardLink("/investor/profile")} color="inherit">
-                  {t("investor.profile.title", "Профіль інвестора")}
-                </Button>
-                <Button component={RouterLink} to="/investor" onClick={guardLink("/investor")} color="inherit">
-                  {t("nav.mandate", "Мандат")}
-                </Button>
-                <Button component={RouterLink} to="/investor/feed" onClick={guardLink("/investor/feed")} color="inherit">
-                  {t("nav.feed", "Дайджест")}
-                </Button>
-              </>
-            )}
+        <Typography
+          variant="h6" component={RouterLink} to="/" onClick={guardLink("/")}
+          sx={{ color: "inherit", textDecoration: "none", fontWeight: 800, letterSpacing: -0.5, fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
+        >
+          {t("app.name")}
+        </Typography>
 
-            {user?.role === "startup" && (
-              <Button component={RouterLink} to="/profile" onClick={guardLink("/profile")} color="inherit">
-                {t("nav.profile", "Мій профіль")}
-              </Button>
-            )}
-          </Box>
-
-          {user?.role === "staff" && (
+        {/* десктопная навигация */}
+        <Box sx={{ flexGrow: 1, display: { xs: "none", md: "flex" }, gap: 1, ml: 2 }}>
+          {navItems.map((n) => (
             <Button
-              component={RouterLink} to="/staff/dashboard" onClick={guardLink("/staff/dashboard")}
-              color="error" startIcon={<AdminPanelSettingsIcon />} sx={{ fontWeight: 700 }}
+              key={n.to} component={RouterLink} to={n.to} onClick={guardLink(n.to)}
+              color={n.to === "/staff/dashboard" ? "error" : "inherit"}
+              startIcon={n.to === "/staff/dashboard" ? <AdminPanelSettingsIcon /> : undefined}
+              sx={n.to === "/staff/dashboard" ? { fontWeight: 700 } : undefined}
             >
-              {t("nav.staffPanel", "Адмін-панель")}
+              {n.label}
             </Button>
-          )}
+          ))}
+        </Box>
+        <Box sx={{ flexGrow: 1, display: { xs: "block", md: "none" } }} />
 
-          {/* 3. Language switcher */}
-          <LanguageSwitcher />
+        <LanguageSwitcher />
 
-          {/* 4. Logout (also asks when there are unsaved edits) */}
-          {user && (
-            <Button
-              color="inherit" startIcon={<LogoutIcon />}
-              onClick={() =>
-                requestLeave(async () => {
-                  await logout();
-                  navigate("/login");
-                })
-              }
-            >
-              {t("nav.logout")}
-            </Button>
-          )}
-        </Toolbar>
-      </AppBar>
+        {!isMobile && user && (
+          <Button color="inherit" startIcon={<LogoutIcon />} onClick={handleLogout}>{t("nav.logout")}</Button>
+        )}
+      </Toolbar>
+    </AppBar>
 
-      <Container maxWidth={maxWidth} sx={{ py: { xs: 3, md: 5 }, position: "relative", zIndex: 1, flexGrow: 1 }}>
-        <Outlet />
-      </Container>
+    <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)}
+      slotProps={{ paper: { sx: { width: 280, maxWidth: "85vw" } } }}>
+      <Box sx={{ pt: "env(safe-area-inset-top)" }}>
+        <Typography variant="h6" sx={{ px: 2, py: 2, fontWeight: 800 }}>{t("app.name")}</Typography>
+        <Divider />
+        <List>
+          {navItems.map((n) => {
+            const selected = pathname === n.to;
+            return (
+              <ListItemButton
+                key={n.to} selected={selected} component={RouterLink} to={n.to}
+                onClick={(e) => { guardLink(n.to)(e); setDrawerOpen(false); }}
+                sx={{ minHeight: 48 }}
+              >
+                {n.to === "/staff/dashboard" && <ListItemIcon sx={{ minWidth: 40 }}><AdminPanelSettingsIcon color="error" /></ListItemIcon>}
+                <ListItemText primary={n.label} />
+              </ListItemButton>
+            );
+          })}
+        </List>
+        {user && (
+          <>
+            <Divider />
+            <List>
+              <ListItemButton sx={{ minHeight: 48 }} onClick={() => { setDrawerOpen(false); handleLogout(); }}>
+                <ListItemIcon sx={{ minWidth: 40 }}><LogoutIcon /></ListItemIcon>
+                <ListItemText primary={t("nav.logout")} />
+              </ListItemButton>
+            </List>
+          </>
+        )}
+      </Box>
+    </Drawer>
 
-      {/* Mandatory legal footer */}
-      <AppFooter variant={signedOut ? "auth" : "app"} />
-    </Box>
-  );
-}
+
+          <Container maxWidth={maxWidth} sx={{ py: { xs: 3, md: 5 }, position: "relative", zIndex: 1, flexGrow: 1 }}>
+            <Outlet />
+          </Container>
+
+          {/* Mandatory legal footer */}
+          <AppFooter variant={signedOut ? "auth" : "app"} />
+        </Box>
+      );
+    }
 
 export default function Layout() {
   return (

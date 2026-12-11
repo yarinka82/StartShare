@@ -10,7 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
-  Typography,
+  Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,8 @@ export default function MandateHistoryModal({ open, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const [history, setHistory] = useState<MandateHistoryDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   useEffect(() => {
     if (open) {
@@ -39,8 +41,8 @@ export default function MandateHistoryModal({ open, onClose }: Props) {
   }, [open]);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800, color: "#0b2142" }}>
+    <Dialog fullScreen={isMobile} open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle sx={{ fontWeight: 800, color: "#0b2142", fontSize: { xs: "1.15rem", sm: "1.25rem" } }}>
         {t("investor.mandate.historyModalTitle", "Історія версій інвестиційного мандату")}
       </DialogTitle>
       <DialogContent dividers>
@@ -72,9 +74,9 @@ export default function MandateHistoryModal({ open, onClose }: Props) {
                   bgcolor: m.is_current ? "#f8fafc" : "transparent",
                 }}
               >
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, mb: 1 }}>
                   {/* Заголовок версії та бейдж поточної */}
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                       {t("investor.mandate.versionLabel", { version: m.version, defaultValue: `Версія ${m.version}` })}
                     </Typography>
@@ -101,10 +103,10 @@ export default function MandateHistoryModal({ open, onClose }: Props) {
                 {/* Чіпси критеріїв */}
                 <Box sx={{ mt: 1, display: "flex", gap: 0.5, flexWrap: "wrap" }}>
                   {m.sector_codes.map((s) => (
-                    <Chip key={s} label={s} size="small" variant="outlined" sx={{ fontSize: "0.65rem" }} />
+                    <Chip key={s} label={t(`dict.sectors.${s}`, { defaultValue: s })} size="small" variant="outlined" sx={{ fontSize: "0.65rem" }} />
                   ))}
                   {m.stage_codes.map((st) => (
-                    <Chip key={st} label={st} size="small" sx={{ fontSize: "0.65rem" }} />
+                    <Chip key={st} label={t(`dict.stages.${st}`, { defaultValue: st })} size="small" sx={{ fontSize: "0.65rem" }} />
                   ))}
                 </Box>
               </Box>
@@ -112,11 +114,11 @@ export default function MandateHistoryModal({ open, onClose }: Props) {
           </Stack>
         )}
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} color="inherit">
-          {t("common.close", "Закрити")}
-        </Button>
-      </DialogActions>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={onClose} color="inherit" fullWidth={isMobile}>
+            {t("common.close", "Закрити")}
+          </Button>
+        </DialogActions>
     </Dialog>
   );
 }

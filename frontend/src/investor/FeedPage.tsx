@@ -1,8 +1,9 @@
 import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
-  Skeleton, Snackbar, Stack, TextField, Typography,
+  Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+  Skeleton, Snackbar, Stack, TextField, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
+import FilterListIcon from "@mui/icons-material/FilterList";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFeedSummary } from "./FeedContext";
@@ -85,6 +86,9 @@ function useFeedList(filters: FeedFilters) {
 export default function FeedPage() {
   const { t } = useTranslation();
   const { state, dicts, profile } = useInvestor();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const mandate = state.mandate;
 
   const [filters, setFilters] = useState<FeedFilters>(emptyFilters);
@@ -115,6 +119,22 @@ export default function FeedPage() {
   const hasFilters =
     filters.sector.length > 0 || filters.stage.length > 0 || filters.country.length > 0 ||
     filters.onlyNew || (digestEnabled && filters.onlyDigest);
+
+  // на телефоне кнопки в диалогах идут столбиком, основная действие сверху
+  const actionsSx = {
+    p: 2,
+    flexDirection: { xs: "column-reverse", sm: "row" },
+    gap: 1,
+    "& > :not(style) ~ :not(style)": { ml: { xs: 0, sm: 1 } },
+  } as const;
+
+  // Alert: текст сверху, кнопка под ним на всю ширину
+  const alertSx = {
+    flexWrap: { xs: "wrap", sm: "nowrap" },
+    "& .MuiAlert-action": { width: { xs: "100%", sm: "auto" }, justifyContent: "flex-end", m: { xs: 0, sm: "-4px -8px -4px auto" }, p: { xs: 0, sm: "0 0 0 16px" } },
+  } as const;
+
+  const activeFiltersCount = filters.sector.length + filters.stage.length + filters.country.length;
 
   const renderFilter = (
     name: "sector" | "stage" | "country", kind: "sectors" | "stages" | "countries", label: string,
@@ -196,9 +216,10 @@ export default function FeedPage() {
   if (!profile) return <Navigate to="/investor/profile" replace />;
 
   return (
-    <Stack spacing={3}>
-      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 800, color: "#0b2142" }}>
+<Stack spacing={{ xs: 2, sm: 3 }}>
+  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
+    <Typography variant="h4" component="h1"
+      sx={{ fontWeight: 800, color: "#0b2142", fontSize: { xs: "1.5rem", sm: "2.125rem" }, lineHeight: 1.2 }}>
           {t("investor.cabinetTitle", "Кабінет інвестора")}
         </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -210,18 +231,24 @@ export default function FeedPage() {
 
       {hasMandate && (
         <Stack spacing={1.5} sx={{ maxWidth: 720 }}>
-          <Box
-            sx={{
-              display: "grid", gap: 2,
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
-            }}
-          >
-            {renderFilter("sector", "sectors", t("investor.mandate.sectors", "Сектори"))}
-            {renderFilter("stage", "stages", t("investor.mandate.stages", "Стадії"))}
-            {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
-          </Box>
+          {isMobile && (
+            <Button
+              variant="outlined" startIcon={<FilterListIcon />}
+              onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}
+              sx={{ textTransform: "none", alignSelf: "flex-start" }}
+            >
+              {t("investor.feed.filters", "Фільтри")}{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ""}
+            </Button>
+          )}
+          <Collapse in={!isMobile || filtersOpen} unmountOnExit={false}>
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
+              {renderFilter("sector", "sectors", t("investor.mandate.sectors", "Сектори"))}
+              {renderFilter("stage", "stages", t("investor.mandate.stages", "Стадії"))}
+              {renderFilter("country", "countries", t("investor.mandate.countries", "Країни"))}
+            </Box>
+          </Collapse>
 
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
               {toggleChip("onlyNew", t("investor.feed.new", "Нові"))}
               {digestEnabled && toggleChip("onlyDigest", t("investor.feed.inDigest", "У дайджесті цього тижня"))}
               {hasFilters && (
@@ -239,8 +266,7 @@ export default function FeedPage() {
             {[0, 1].map((i) => <Skeleton key={i} variant="rounded" height={240} sx={{ borderRadius: 3 }} />)}
           </Stack>
         ) : error ? (
-          <Alert
-            severity="error"
+          <Alert severity="error" sx={alertSx}
             action={<Button color="inherit" size="small" onClick={() => void reload()}>{t("common.tryAgain", "Повторити")}</Button>}
           >
             {t("investor.feedLoadError", "Не вдалося завантажити стрічку.")}
@@ -305,8 +331,8 @@ export default function FeedPage() {
               );
             })}
             {nextCursor && (
-              <Button variant="outlined" onClick={() => void loadMore()} disabled={loadingMore}
-                sx={{ textTransform: "none", alignSelf: "center" }}>
+               <Button variant="outlined" fullWidth={isMobile} onClick={() => void loadMore()} disabled={loadingMore}
+                sx={{ textTransform: "none", alignSelf: { sm: "center" } }}>
                 {t("investor.feed.showMore", "Показати ще")}
               </Button>
             )}
@@ -315,7 +341,7 @@ export default function FeedPage() {
       </Box>
 
       {/* Діалог «Цікаво» */}
-      <Dialog open={interestedModalOpen} onClose={() => !busy && setInterestedModalOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog fullScreen={isMobile} open={interestedModalOpen} onClose={() => !busy && setInterestedModalOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, color: "#0b2142" }}>
           {t("matching.interestedModalTitle", "Виявити інтерес до стартапу")}
         </DialogTitle>
@@ -332,11 +358,11 @@ export default function FeedPage() {
             helperText={`${investorMessage.length}/500`}
           />
         </DialogContent>
-        <DialogActions sx={{ p: 2.5 }}>
-          <Button onClick={() => setInterestedModalOpen(false)} color="inherit" disabled={busy}>
+        <DialogActions sx={actionsSx}>
+          <Button fullWidth={isMobile} onClick={() => setInterestedModalOpen(false)} color="inherit" disabled={busy}>
             {t("common.cancel", "Скасувати")}
           </Button>
-          <Button
+          <Button fullWidth={isMobile}
             variant="contained" disabled={busy}
             onClick={() => void respond(
               { action: "interested", investor_message: investorMessage.trim() || undefined },
@@ -350,8 +376,14 @@ export default function FeedPage() {
       </Dialog>
 
       {/* Діалог «Ні» */}
-      <Dialog open={declineModalOpen} onClose={() => !busy && setDeclineModalOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, color: "#0b2142" }}>
+      <Dialog
+        fullScreen={isMobile}
+        open={declineModalOpen}
+        onClose={() => !busy && setDeclineModalOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: "#0b2142", fontSize: { xs: "1.15rem", sm: "1.25rem" } }}>
           {t("matching.declineTitle", "Чому цей проєкт не підійшов?")}
         </DialogTitle>
         <DialogContent>
@@ -359,23 +391,44 @@ export default function FeedPage() {
             {t("matching.declineHint", "Цей зворотний зв'язок допоможе оптимізувати наступні підбірки.")}
           </Typography>
           <TextField
-            select fullWidth size="small"
-            label={t("matching.reasonLabel", "Reason (optional)")}
+            select fullWidth
+            size={isMobile ? "medium" : "small"}
+            label={t("matching.reasonLabel", "Причина (необов'язково)")}
             value={declineReason}
             onChange={(e) => setDeclineReason(e.target.value)}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+            slotProps={{
+              select: { displayEmpty: true, native: isMobile },
+              inputLabel: { shrink: true },
+            }}
           >
-            <MenuItem value=""><em>{t("matching.pleaseChoose", "Bitte wählen")}</em></MenuItem>
-            {(dicts.decline_reasons ?? []).map((r) => (
-              <MenuItem key={r.code} value={r.code}>{r.name}</MenuItem>
-            ))}
+            {isMobile ? (
+              <>
+                <option value="">{t("matching.pleaseChoose", "Оберіть причину")}</option>
+                {(dicts.decline_reasons ?? []).map((r) => (
+                  <option key={r.code} value={r.code}>{r.name}</option>
+                ))}
+              </>
+            ) : (
+              [
+                <MenuItem key="" value=""><em>{t("matching.pleaseChoose", "Оберіть причину")}</em></MenuItem>,
+                ...(dicts.decline_reasons ?? []).map((r) => (
+                  <MenuItem key={r.code} value={r.code}>{r.name}</MenuItem>
+                )),
+              ]
+            )}
           </TextField>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setDeclineModalOpen(false)} color="inherit" disabled={busy}>
+        <DialogActions sx={actionsSx}>
+          <Button
+            fullWidth={isMobile}
+            onClick={() => setDeclineModalOpen(false)}
+            color="inherit"
+            disabled={busy}
+          >
             {t("common.cancel", "Скасувати")}
           </Button>
           <Button
+            fullWidth={isMobile}
             variant="contained" color="error" disabled={busy}
             onClick={() => void respond(
               { action: "declined", decline_reason: declineReason || undefined },
@@ -392,10 +445,10 @@ export default function FeedPage() {
 
       <Snackbar
         open={!!toast} autoHideDuration={3500} onClose={() => setToast(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 } }}
+        anchorOrigin={{ vertical: "bottom", horizontal: isMobile ? "center" : "right" }}
+        sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 }, left: { xs: 8, sm: "auto" }, right: { xs: 8, sm: 24 } }}
       >
-        <Alert severity={toast?.severity ?? "success"} variant="filled" onClose={() => setToast(null)}>
+        <Alert severity={toast?.severity ?? "success"} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>
           {toast?.message}
         </Alert>
       </Snackbar>

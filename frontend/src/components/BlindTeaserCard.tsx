@@ -60,15 +60,15 @@ export default function BlindTeaserCard({
       }}
     >
       {/* 1. Hard filters (chips), amount and report button */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 1 }}>
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-          <Chip label={sector} color="primary" variant="filled" size="small" sx={{ fontWeight: 600 }} />
-          <Chip label={stage} variant="outlined" size="small" />
-          <Chip label={country} variant="outlined" size="small" />
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", minWidth: 0, flex: 1 }}>
+          <Chip label={sector} color="primary" variant="filled" size="small" sx={{ fontWeight: 600, maxWidth: "100%" }} />
+          <Chip label={stage} variant="outlined" size="small" sx={{ maxWidth: "100%" }} />
+          <Chip label={country} variant="outlined" size="small" sx={{ maxWidth: "100%" }} />
         </Stack>
 
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#17407a" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#17407a", whiteSpace: "nowrap" }}>
             {t("teaser.seekAmount", "€{{amount}}k Seek", {
               amount: targetAmountEur != null ? number(Math.round(Number(targetAmountEur) / 1_000)) : 0,
             })}
@@ -79,7 +79,7 @@ export default function BlindTeaserCard({
               size="small"
               aria-label={t("dsa.reportTooltip", "Profil melden (Art. 16 DSA)")}
               onClick={() => setReportOpen(true)}
-              sx={{ color: "#94a3b8", "&:hover": { color: "#dc2626" } }}
+              sx={{ color: "#94a3b8", "&:hover": { color: "#dc2626" }, p: { xs: 1, sm: 0.5 } }}
             >
               <FlagOutlinedIcon fontSize="small" />
             </IconButton>
@@ -101,11 +101,13 @@ export default function BlindTeaserCard({
 
       {/* 3. Anonymous content */}
       <Box>
-        <Typography variant="h6" sx={{ fontWeight: 700, color: "#0f172a", mb: 1 }}>{headline}</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 700, color: "#0f172a", mb: 1, fontSize: { xs: "1.05rem", sm: "1.25rem" }, overflowWrap: "anywhere" }}>
+          {headline}
+        </Typography>
         <Typography variant="body2" sx={{ color: "#334155", lineHeight: 1.6, mb: 2 }}>{problemSolution}</Typography>
 
         {hasMetrics && (
-          <Box sx={{ display: "flex", gap: 3, py: 1.5, px: 2, bgcolor: "#f1f5f9", borderRadius: 2, mb: 2 }}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 3, rowGap: 1, py: 1.5, px: 2, bgcolor: "#f1f5f9", borderRadius: 2, mb: 2 }}>
             {mrrEur != null && (
               <Box>
                 <Typography variant="caption" color="text.secondary">{t("teaser.mrr", "MRR")}</Typography>
@@ -132,7 +134,7 @@ export default function BlindTeaserCard({
       <Divider />
 
       {/* 4. Actions */}
-      <Stack direction="row" spacing={2} sx={{ pt: 0.5 }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1.5, sm: 2 }} sx={{ pt: 0.5 }}>
         <Button
           variant="contained" fullWidth size="large" startIcon={<ThumbUpAltIcon />}
           onClick={() => onInterested(id)}

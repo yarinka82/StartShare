@@ -27,32 +27,33 @@ export default function ChipSelect({ label, options, value, onChange, optionLabe
 
   return (
     <FormControl error={error} required={required} fullWidth component="fieldset" variant="standard">
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
-        <FormLabel component="legend">{label}</FormLabel>
-        {bulk && (
-          <Box>
-            <Button size="small" onClick={() => onChange(options.map((o) => o.code))}>{t("investor.selectAll")}</Button>
-            <Button size="small" onClick={() => onChange([])} disabled={value.length === 0}>{t("investor.clear")}</Button>
-          </Box>
-        )}
-      </Box>
-      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }} role="group" aria-label={label}>
-        {options.map((o) => {
-          const on = selected.has(o.code);
-          return (
-            <Chip
-              key={o.code}
-              label={optionLabel(o)}
-              clickable
-              aria-pressed={on}
-              color={on ? "primary" : "default"}
-              variant={on ? "filled" : "outlined"}
-              icon={on ? <CheckIcon /> : undefined}
-              onClick={() => toggle(o.code)}
-            />
-          );
-        })}
-      </Stack>
+    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, mb: 1 }}>
+      <FormLabel component="legend">{label}</FormLabel>
+      {bulk && (
+        <Box sx={{ ml: "auto" }}>
+          <Button size="small" onClick={() => onChange(options.map((o) => o.code))}>{t("investor.selectAll")}</Button>
+          <Button size="small" onClick={() => onChange([])} disabled={value.length === 0}>{t("investor.clear")}</Button>
+        </Box>
+      )}
+    </Box>
+    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: { xs: 1, sm: 1 } }} role="group" aria-label={label}>
+      {options.map((o) => {
+        const on = selected.has(o.code);
+        return (
+          <Chip
+            key={o.code}
+            label={optionLabel(o)}
+            clickable
+            aria-pressed={on}
+            color={on ? "primary" : "default"}
+            variant={on ? "filled" : "outlined"}
+            icon={on ? <CheckIcon /> : undefined}
+            onClick={() => toggle(o.code)}
+            sx={{ height: { xs: 38, sm: 32 }, maxWidth: "100%", "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" } }}
+          />
+        );
+      })}
+    </Stack>
       {helperText && <FormHelperText>{helperText}</FormHelperText>}
     </FormControl>
   );
