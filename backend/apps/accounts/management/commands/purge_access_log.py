@@ -4,7 +4,8 @@ from django.core.management.base import BaseCommand
 from django.db import models, transaction
 from django.utils import timezone
 
-from accounts.models import PlatformConfig, DataAccessLog, ActorType, Action, Purpose
+from accounts.models import DataAccessLog, ActorType, Action, Purpose
+from common.models import PlatformConfig
 
 
 def _months_ago(now, months):

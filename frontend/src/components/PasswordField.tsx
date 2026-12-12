@@ -11,18 +11,25 @@ type Props = TextFieldProps & {
 };
 
 /** Password input with a show/hide toggle ("eye"). */
-export default function PasswordField({ visible, onVisibleChange, ...props }: Props) {
+export default function PasswordField({ visible, onVisibleChange, slotProps, ...props }: Props) {
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
   const shown = visible ?? own;
   const toggle = () => (onVisibleChange ? onVisibleChange(!shown) : setOwn(!shown));
+
   return (
     <TextField
       {...props}
       type={shown ? "text" : "password"}
       slotProps={{
-        ...props.slotProps,
+        ...slotProps,
+        // when the password is visible, keep the phone keyboard from "fixing" it
+        htmlInput: {
+          autoCapitalize: "none", autoCorrect: "off", spellCheck: false,
+          ...(slotProps?.htmlInput as object),
+        },
         input: {
+          ...(slotProps?.input as object),
           endAdornment: (
             <InputAdornment position="end">
               <IconButton

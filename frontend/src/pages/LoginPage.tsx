@@ -9,6 +9,7 @@ import { resolveLanding } from "../auth/guards";
 import { useAuth } from "../auth/AuthContext";
 import FormCard from "../components/FormCard";
 import PasswordField from "../components/PasswordField";
+import {useCooldown} from "../hooks/useCooldown";
 
 const RESEND_COOLDOWN = 60; // seconds
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const state = location.state as { from?: unknown; verified?: boolean; email?: string } | null;
   const from = state?.from;
   const justVerified = !!state?.verified;
+  const COARSE = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
   const [email, setEmail] = useState(state?.email ?? "");
   const [password, setPassword] = useState("");
@@ -27,14 +29,23 @@ export default function LoginPage() {
   const [err, setErr] = useState<ParsedError | null>(null);
   const [resent, setResent] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  const { remaining: cooldown, start: startCooldown } = useCooldown(RESEND_COOLDOWN);
   const passwordRef = useRef<HTMLInputElement>(null);
 
+  const alertActionSx = {
+    flexWrap: { xs: "wrap", sm: "nowrap" },
+    "& .MuiAlert-action": {
+      width: { xs: "100%", sm: "auto" },
+      justifyContent: "flex-end",
+      m: { xs: 0, sm: "-4px -8px -4px auto" },
+      p: { xs: 0, sm: "0 0 0 16px" },
+    },
+  } as const;
+  
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const id = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => window.clearTimeout(id);
-  }, [cooldown]);
+    if (state?.email && !COARSE) passwordRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (state?.email) passwordRef.current?.focus();
@@ -69,7 +80,7 @@ export default function LoginPage() {
     try {
       await api.resendVerification(email.trim());
       setResent(true);
-      setCooldown(RESEND_COOLDOWN);
+      startCooldown();
     } catch (ex) {
       setErr(parseError(ex));
     } finally {
@@ -98,6 +109,7 @@ export default function LoginPage() {
           {notVerified ? (
             <Alert
               severity={resent ? "success" : "warning"}
+              sx={alertActionSx}
               action={
                 <Button color="inherit" size="small" onClick={resend} disabled={resendBusy || cooldown > 0}>
                   {cooldown > 0 ? `${t("login.resend")} (${cooldown})` : t("login.resend")}
@@ -116,7 +128,7 @@ export default function LoginPage() {
             type="email"
             // "username" is what password managers look for on a login form
             autoComplete="username"
-            autoFocus={!state?.email}
+            autoFocus={!state?.email && !COARSE}
             required
             fullWidth
             value={email}

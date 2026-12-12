@@ -7,7 +7,7 @@ import { NumberField, SelectField } from "./FormFields";
 import { useProfile } from "./ProfileProvider";
 import SectionCard from "../components/SectionCard";
 
-const grid = { display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } } as const;
+const grid = { display: "grid", gap: { xs: 2, sm: 2.5 }, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } } as const;
 
 export default function CompanyPage() {
   const { t } = useTranslation();
@@ -20,11 +20,11 @@ export default function CompanyPage() {
     if (!name) return;
     const root = document.querySelector<HTMLElement>(`[data-field="${name}"]`);
     root?.scrollIntoView({ behavior: "smooth", block: "center" });
-    root?.querySelector<HTMLElement>("input, [role='combobox'], [tabindex='0']")?.focus({ preventScroll: true });
+    root?.querySelector<HTMLElement>("input, select, [role='combobox'], [tabindex='0']")?.focus({ preventScroll: true });
   }, [state]);
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={{ xs: 2, sm: 3 }}>
       <SectionCard
         title={t("profile.sections.basics")}
         hint={t("profile.hints.basics", "Галузь, стадія, країна та обсяг залучення")}
@@ -32,11 +32,12 @@ export default function CompanyPage() {
       >
         <Box sx={grid}>
           <TextField
-            label={t("profile.fields.company_name") + ` (${t("profile.optional")})`}
+            label={t("profile.fields.company_name")}
+            helperText={`${t("profile.optional")}. ${t("profile.companyHelper")}`}
             value={values.company_name}
             disabled={readOnly}
             onChange={(e) => change("company_name", e.target.value)}
-            helperText={t("profile.companyHelper")}
+
             slotProps={{ htmlInput: { maxLength: 200 } }}
             sx={{ gridColumn: { sm: "1 / -1" } }}
           />

@@ -1,4 +1,4 @@
-import { Alert, Box, CircularProgress, Snackbar } from "@mui/material";
+import {Alert, Box, CircularProgress, Snackbar, useMediaQuery, useTheme} from "@mui/material";
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
@@ -87,7 +87,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const valuesRef = useRef<Values | null>(null);
   valuesRef.current = values;
   const metaRef = useRef<Meta | null>(null);
@@ -179,6 +180,17 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // never lose edits when the provider unmounts (leaving the whole profile area)
   useEffect(() => () => { void flush(); }, [flush]);
 
+  useEffect(() => {
+    const onVisibility = () => { if (document.visibilityState === "hidden") void flush(); };
+    const onPageHide = () => { void flush(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [flush]);
+
   // closing / reloading the tab while an autosave is pending or running would lose the last edits
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
@@ -227,14 +239,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         open={toastOpen}
         autoHideDuration={2500}
         onClose={() => setToastOpen(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 } }}
+        anchorOrigin={{ vertical: isMobile ? "top" : "bottom", horizontal: isMobile ? "center" : "right" }}
+        sx={isMobile
+          ? { top: "calc(8px + env(safe-area-inset-top))", left: 8, right: 8 }
+          : { bottom: FOOTER_HEIGHT + 24 }}
       >
         <Alert
           severity={saveState === "error" ? "error" : "success"}
           onClose={() => setToastOpen(false)}
           variant="filled"
-          sx={{ boxShadow: 3 }}
+          sx={{ boxShadow: 3, width: "100%" }}
         >
           {saveState === "error" ? t("profile.saveError") : t("profile.saved")}
         </Alert>

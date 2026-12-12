@@ -22,15 +22,29 @@ export default function LegalDialog({ doc, onClose }: { doc: LegalDoc | null; on
 
   return (
     <Dialog open={doc !== null} onClose={onClose} fullScreen={fullScreen} fullWidth maxWidth="md" scroll="paper">
-      <DialogTitle>{t(`legal.${shown}`)}</DialogTitle>
+      <DialogTitle sx={{
+        pt: { xs: "calc(16px + env(safe-area-inset-top))", sm: 2 },
+        fontSize: { xs: "1.15rem", sm: "1.25rem" },
+      }}>
+        {t(`legal.${shown}`)}
+      </DialogTitle>
       <DialogContent dividers>
         <Alert severity="info">{t("legal.placeholder")}</Alert>
       </DialogContent>
-      <DialogActions>
-        <Button component="a" href={`/legal/${shown}`} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />}>
+      <DialogActions sx={{
+        p: 2,
+        pb: { xs: "calc(16px + env(safe-area-inset-bottom))", sm: 2 },
+        gap: 1,
+        flexDirection: { xs: "column-reverse", sm: "row" },
+        "& > :not(style) ~ :not(style)": { ml: { xs: 0, sm: 1 } },
+      }}>
+        <Button
+          fullWidth={fullScreen} component="a" href={`/legal/${shown}`} target="_blank" rel="noopener"
+          startIcon={<OpenInNewIcon />}
+        >
           {t("legal.openInNewTab")}
         </Button>
-        <Button variant="contained" onClick={onClose}>{t("legal.close")}</Button>
+        <Button fullWidth={fullScreen} variant="contained" onClick={onClose}>{t("legal.close")}</Button>
       </DialogActions>
     </Dialog>
   );

@@ -39,19 +39,28 @@ function RoleCard({ selected, icon, title, desc, onClick }: {
     <ButtonBase
       role="radio" aria-checked={selected} onClick={onClick} focusRipple
       sx={{
-        flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
-        textAlign: "left", gap: 0.5, p: 1.5, borderRadius: 3,
+        flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
+        textAlign: "left", gap: 0.25, p: { xs: 1.25, sm: 1.5 }, borderRadius: 3,
         border: "1px solid", borderColor: selected ? "primary.main" : "divider",
         boxShadow: selected ? (th) => `0 0 0 1px ${th.palette.primary.main}` : "none",
-        bgcolor: "background.paper", transition: "border-color .15s, box-shadow .15s",
+        bgcolor: selected ? "background.paper" : "#f1f5f9",
+        transition: "border-color .15s, box-shadow .15s, background-color .15s",
+        "&:hover": { bgcolor: selected ? "background.paper" : "#e9eef5" },
       }}
     >
-    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-      <Box sx={{ color: "primary.main", display: "flex" }}>{icon}</Box>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{title}</Typography>
-    </Stack>
-    <Typography variant="caption" color="text.secondary">{desc}</Typography>
-  </ButtonBase>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Box sx={{ color: selected ? "primary.main" : "text.secondary", display: "flex", "& svg": { fontSize: 20 } }}>{icon}</Box>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: selected ? "text.primary" : "text.secondary" }}>
+          {title}
+        </Typography>
+      </Stack>
+      <Typography
+        variant="caption" color="text.secondary"
+        sx={{ display: { xs: "none", sm: "block" }, lineHeight: 1.35 }}
+      >
+        {desc}
+      </Typography>
+    </ButtonBase>
   );
 }
 
@@ -81,6 +90,12 @@ export default function RegisterPage() {
   const fieldError = (name: string) => err?.fields[name]?.map((c) => errorText(t, c)).join(" ");
   const mismatch = password2 !== "" && password !== password2;
   const canSubmit = agb && ds && !!email.trim() && !!password && password === password2 && !busy;
+
+  const legalLabelSx = {
+    alignItems: "flex-start", mx: 0,
+    "& .MuiCheckbox-root": { p: 0.75, mr: 0.5 },
+    "& .MuiFormControlLabel-label": { fontSize: "0.875rem", lineHeight: 1.4, pt: 0.5 },
+  } as const;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -115,14 +130,14 @@ export default function RegisterPage() {
   }
 
   return (
-    <FormCard title={t("register.title")}>
-      <Typography color="text.secondary" sx={{ mb: 1.5 }}>{t("register.tagline")}</Typography>
-      <form onSubmit={submit} noValidate>
-        <Stack spacing={1.5}>
-          {err?.detail && <Alert severity="error">{errorText(t, err.detail)}</Alert>}
+      <FormCard title={t("register.title")}>
+        <Typography color="text.secondary" sx={{ mb: { xs: 1, sm: 1.5 } }}>{t("register.tagline")}</Typography>
+        <form onSubmit={submit} noValidate>
+          <Stack spacing={{ xs: 1.25, sm: 1.5 }}>
+            {err?.detail && <Alert severity="error">{errorText(t, err.detail)}</Alert>}
 
         <FormControl error={!!fieldError("role")} fullWidth>
-          <Stack direction="row" spacing={2} role="radiogroup" aria-label={t("register.iAm")}>
+        <Stack direction="row" spacing={{ xs: 1, sm: 2 }} role="radiogroup" aria-label={t("register.iAm")}>
             <RoleCard
               selected={role === "startup"} onClick={() => setRole("startup")}
               icon={<RocketLaunchOutlinedIcon />}
@@ -138,26 +153,31 @@ export default function RegisterPage() {
         </FormControl>
 
           <TextField
+            size="small"
             label={t("common.email")} name="email" type="email" autoComplete="email" required
             value={email} onChange={(e) => setEmail(e.target.value)}
             error={!!fieldError("email")} helperText={fieldError("email")}
-            slotProps={{ htmlInput: { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
+            slotProps={{ htmlInput: { inputMode: "email", enterKeyHint: "next", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
           />
           <PasswordField
+            size="small"
             label={t("common.password")} name="password" autoComplete="new-password" required
             visible={showPw} onVisibleChange={setShowPw}
             value={password} onChange={(e) => setPassword(e.target.value)}
             error={!!fieldError("password")} helperText={fieldError("password") ?? t("register.passwordHelper")}
           />
           <PasswordField
+            size="small"
             label={t("register.confirmPassword")} name="password2" autoComplete="new-password" required
             visible={showPw} onVisibleChange={setShowPw}
             value={password2} onChange={(e) => setPassword2(e.target.value)}
             error={mismatch} helperText={mismatch ? t("register.passwordMismatch") : undefined}
           />
 
+        <Stack spacing={0}>
           <FormControl error={!!fieldError("accept_agb")}>
             <FormControlLabel
+              sx={legalLabelSx}
               control={<Checkbox checked={agb} onChange={(e) => setAgb(e.target.checked)} />}
               label={<Trans i18nKey="register.agb" components={{ link: <LegalLink doc="agb" onOpen={setLegalDoc} /> }} />}
             />
@@ -165,11 +185,13 @@ export default function RegisterPage() {
           </FormControl>
           <FormControl error={!!fieldError("accept_datenschutz")}>
             <FormControlLabel
+               sx={legalLabelSx}
               control={<Checkbox checked={ds} onChange={(e) => setDs(e.target.checked)} />}
               label={<Trans i18nKey="register.datenschutz" components={{ link: <LegalLink doc="datenschutz" onOpen={setLegalDoc} /> }} />}
             />
             {fieldError("accept_datenschutz") && <FormHelperText>{fieldError("accept_datenschutz")}</FormHelperText>}
           </FormControl>
+        </Stack>
 
           <Button
             type="submit" variant="contained" size="large" disabled={!canSubmit}
@@ -180,7 +202,7 @@ export default function RegisterPage() {
           <Button component={RouterLink} to="/login" sx={{ textTransform: "none" }}>
             {t("register.haveAccount")}
           </Button>
-          <Typography variant="body2" color="text.secondary" align="center">
+          <Typography variant="caption" color="text.secondary" align="center">
             {t("register.perks")}
           </Typography>
 

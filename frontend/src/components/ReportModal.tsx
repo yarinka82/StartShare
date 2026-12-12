@@ -15,7 +15,8 @@ import {
   Select,
   Stack,
   TextField,
-  Typography,
+  Typography, useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +41,9 @@ const REPORT_REASONS = [
 export default function ReportModal({ open, onClose, startupPublicId }: Props) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const fieldSize = isMobile ? "medium" : "small";
   const MIN_EXPLANATION = 10;
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("fraud_scam");
@@ -98,8 +102,11 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
     };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700, color: "#b91c1c" }}>
+      <Dialog fullScreen={isMobile} open={open} onClose={onClose} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{
+          display: "flex", alignItems: "center", gap: 1, fontWeight: 700, color: "#b91c1c",
+          fontSize: { xs: "1.1rem", sm: "1.25rem" },
+        }}>
         <FlagIcon color="error" />
         {t("dsa.modalTitle", "Inhalt melden (Art. 16 DSA)")}
       </DialogTitle>
@@ -120,7 +127,7 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
 
             {error && <Alert severity="error">{error}</Alert>}
 
-            <FormControl fullWidth size="small">
+            <FormControl fullWidth size={fieldSize}>
               <InputLabel>{t("dsa.reasonLabel", "Категорія порушення *")}</InputLabel>
               <Select value={reason} label={t("dsa.reasonLabel", "Категорія порушення *")} onChange={(e) => setReason(e.target.value)}>
                 {REPORT_REASONS.map((r) => (
@@ -133,7 +140,7 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
 
             <TextField
               label={t("dsa.explanationLabel", "Обґрунтування скарги *")}
-              multiline rows={3} required fullWidth
+              multiline minRows={isMobile ? 5 : 3} required fullWidth
               value={explanation}
               onChange={(e) => { setExplanation(e.target.value); setFieldErrors((f) => ({ ...f, explanation: "" })); }}
               error={!!fieldErrors.explanation}
@@ -144,16 +151,17 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
               <TextField
                 label={t("dsa.nameLabel", "Ваше ім'я")}
-                size="small"
-                value={name}
+                size={fieldSize}
+                autoComplete="name"
                 onChange={(e) => setName(e.target.value)}
               />
               <TextField
                 label={t("dsa.emailLabel", "Контактний E-mail *")}
                 type="email"
                 required
-                size="small"
-                value={email}
+                size={fieldSize}
+                autoComplete="email"
+                slotProps={{ htmlInput: { inputMode: "email" } }}
                 onChange={(e) => setEmail(e.target.value)}
                 helperText={t("dsa.emailHint", "Для отримання підтвердження за ст. 16.5 DSA")}
               />
@@ -162,7 +170,8 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
             {/* Вимога DSA Art. 16.2(d): Декларація сумлінності */}
             <Box sx={{ bgcolor: "#f8fafc", p: 1.5, borderRadius: 1.5, border: "1px solid #e2e8f0" }}>
               <FormControlLabel
-                control={<Checkbox checked={goodFaith} onChange={(e) => setGoodFaith(e.target.checked)} color="error" />}
+                sx={{ alignItems: "flex-start", m: 0 }}
+                control={<Checkbox checked={goodFaith} onChange={(e) => setGoodFaith(e.target.checked)} color="error" sx={{ pt: 0.5 }} />}
                 label={
                   <Typography variant="caption" sx={{ color: "#334155", display: "block", lineHeight: 1.4 }} lang="de">
                     {t(
@@ -178,11 +187,15 @@ export default function ReportModal({ open, onClose, startupPublicId }: Props) {
       </DialogContent>
 
       {!success && (
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={onClose} color="inherit" disabled={busy}>
+        <DialogActions sx={{
+            p: 2, gap: 1,
+            flexDirection: { xs: "column-reverse", sm: "row" },
+            "& > :not(style) ~ :not(style)": { ml: { xs: 0, sm: 1 } },
+          }}>
+          <Button fullWidth={isMobile} onClick={onClose} color="inherit" disabled={busy}>
             {t("common.cancel", "Скасувати")}
           </Button>
-          <Button onClick={handleSubmit} variant="contained" color="error" disabled={busy || !goodFaith}>
+          <Button fullWidth={isMobile} onClick={handleSubmit} variant="contained" color="error" disabled={busy || !goodFaith}>
             {busy ? t("common.saving", "Надсилання...") : t("dsa.submitBtn", "Надіслати скаргу (Melden)")}
           </Button>
         </DialogActions>
