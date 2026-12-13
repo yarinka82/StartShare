@@ -49,18 +49,28 @@ function LayoutShell() {
       navigate("/login");
     });
 
+return (
+  <Box
+    sx={{
+      minHeight: "100dvh",
+      width: "100%",
+      overflowX: "clip",
+      pb: { xs: 0, sm: `${FOOTER_HEIGHT}px` },
+      bgcolor: wide ? "grey.100" : "background.default",
+      position: "relative", display: "flex", flexDirection: "column",
+    }}
+  >
+    {signedOut && <AuthBackground />}
 
-  return (
-    <Box
+    <AppBar
+      position="relative" elevation={0}
       sx={{
-        minHeight: "100vh", pb: `${FOOTER_HEIGHT}px`, bgcolor: wide ? "grey.100" : "background.default",
-        position: "relative", display: "flex", flexDirection: "column",
+        zIndex: 1,
+        pt: "env(safe-area-inset-top)",
+        ...(signedOut && { bgcolor: "transparent" }),
       }}
     >
-      {signedOut && <AuthBackground />}
-
-    <AppBar position="relative" elevation={0} sx={{ zIndex: 1, ...(signedOut && { bgcolor: "transparent" }) }}>
-      <Toolbar sx={{ gap: { xs: 1, md: 2 }, px: { xs: 1.5, sm: 3 } }}>
+      <Toolbar sx={{ gap: { xs: 0.5, md: 2 }, px: { xs: 1, sm: 3 }, minWidth: 0 }}>
         {isMobile && user && (
           <IconButton color="inherit" edge="start" aria-label={t("nav.menu", "Меню")} onClick={() => setDrawerOpen(true)}>
             <MenuIcon />
@@ -68,8 +78,11 @@ function LayoutShell() {
         )}
 
         <Typography
-          variant="h6" component={RouterLink} to="/" onClick={guardLink("/")}
-          sx={{ color: "inherit", textDecoration: "none", fontWeight: 800, letterSpacing: -0.5, fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
+          variant="h6" noWrap component={RouterLink} to="/" onClick={guardLink("/")}
+          sx={{
+            color: "inherit", textDecoration: "none", fontWeight: 800, letterSpacing: -0.5,
+            fontSize: { xs: "1.05rem", sm: "1.25rem" }, minWidth: 0, flexShrink: 1,
+          }}
         >
           {t("app.name")}
         </Typography>
@@ -91,8 +104,14 @@ function LayoutShell() {
 
         <LanguageSwitcher />
 
-        {!isMobile && user && (
-          <Button color="inherit" startIcon={<LogoutIcon />} onClick={handleLogout}>{t("nav.logout")}</Button>
+        {user && (
+          isMobile ? (
+            <IconButton color="inherit" edge="end" aria-label={t("nav.logout")} onClick={handleLogout}>
+              <LogoutIcon />
+            </IconButton>
+          ) : (
+            <Button color="inherit" startIcon={<LogoutIcon />} onClick={handleLogout}>{t("nav.logout")}</Button>
+          )
         )}
       </Toolbar>
     </AppBar>

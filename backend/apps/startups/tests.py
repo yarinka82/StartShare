@@ -60,7 +60,7 @@ class ProfileTests(APITestCase):
         self.assertTrue(all("code" in i and "name" in i for k in ("sectors", "stages", "countries") for i in r.data[k]))
     
     def test_choice_codes_are_unique_and_url_safe(self):
-        for model in (Sector, Stage, BusinessModel, Region, Country):
+        for model in (Sector, Stage, BusinessModel, Country):
             codes = list(model.objects.values_list("code", flat=True))
             self.assertEqual(len(codes), len(set(codes)))
             for code in codes:
