@@ -190,10 +190,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.documents.tasks.requeue_stuck_jobs",
         "schedule": crontab(minute=5),          # раз в час, в ту же минуту
     },
-    "send-weekly-digests": {
-        "task": "apps.investors.tasks.generate_weekly_digests",
-        "schedule": crontab(hour=8, minute=0, day_of_week=1),
-    },
+    # Недельные дайджесты временно выключены
+    # "send-weekly-digests": {
+    #     "task": "apps.investors.tasks.generate_weekly_digests",
+    #     "schedule": crontab(hour=8, minute=0, day_of_week=1),  # Mon 08:00 Europe/Berlin
+    # },
     "expire-stale-intro-requests": {
         "task": "apps.investors.tasks.expire_stale_intro_requests",
         "schedule": crontab(hour=4, minute=0),
