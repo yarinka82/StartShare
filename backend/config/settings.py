@@ -184,15 +184,15 @@ CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
 CELERY_BEAT_SCHEDULE = {
     "purge-expired-decks": {
         "task": "apps.documents.tasks.purge_expired_decks",
-        "schedule": 15 * 60,
+        "schedule": crontab(minute=5),          # раз в час
     },
     "requeue-stuck-jobs": {
         "task": "apps.documents.tasks.requeue_stuck_jobs",
-        "schedule": 5 * 60,
+        "schedule": crontab(minute=5),          # раз в час, в ту же минуту
     },
     "send-weekly-digests": {
         "task": "apps.investors.tasks.generate_weekly_digests",
-        "schedule": crontab(hour=8, minute=0, day_of_week=1),  # Mon 08:00 Europe/Berlin
+        "schedule": crontab(hour=8, minute=0, day_of_week=1),
     },
     "expire-stale-intro-requests": {
         "task": "apps.investors.tasks.expire_stale_intro_requests",

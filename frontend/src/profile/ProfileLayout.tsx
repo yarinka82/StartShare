@@ -81,7 +81,12 @@ function Shell() {
   const navLabel = (key: string) => t(`profile.nav.${key}`, NAV_DEFAULTS[key]);
 
   return (
-    <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "240px minmax(0, 1fr)" }, alignItems: "start" }}>
+    <Box sx={{
+      display: "grid",
+      gap: { xs: 2, md: 3 },
+      gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "240px minmax(0, 1fr)" },
+      alignItems: "start",
+    }}>
       {/* Desktop: sticky sidebar */}
       <Paper
         variant="outlined" component="nav" aria-label={t("profile.title")}
@@ -109,8 +114,8 @@ function Shell() {
       </Paper>
 
       {/* Mobile: scrollable tabs */}
-      <Paper variant="outlined" sx={{ display: { xs: "block", md: "none" } }}>
-        <Tabs value={active} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+      <Paper variant="outlined" sx={{ display: { xs: "block", md: "none" }, minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
+        <Tabs value={active} variant="scrollable" scrollButtons={false}>
           {NAV.map((i) => (
             <Tab
               key={i.key} value={i.to} component={RouterLink} to={i.to}
@@ -120,12 +125,19 @@ function Shell() {
         </Tabs>
       </Paper>
 
-      <Stack spacing={3} sx={{ minWidth: 0 }}>
+      <Stack spacing={{ xs: 2, md: 3 }} sx={{ minWidth: 0 }}>
         <Stack
-          direction="row" spacing={2} useFlexGap
-          sx={{ alignItems: "center", flexWrap: "wrap", position: "sticky", top: 0, zIndex: 10, bgcolor: "grey.100", py: 1.5 }}
+          direction="row" spacing={{ xs: 1, sm: 2 }} useFlexGap
+          sx={{
+            alignItems: "center", flexWrap: "wrap",
+            position: { xs: "static", sm: "sticky" }, top: 0, zIndex: 10, bgcolor: "grey.100",
+            py: { xs: 0, sm: 1.5 },
+          }}
         >
-          <Typography variant="h4" component="h1" sx={{ flexGrow: 1, fontWeight: 800, color: "#0b2142" }}>
+          <Typography
+            variant="h4" component="h1"
+            sx={{ flexGrow: 1, fontWeight: 800, color: "#0b2142", fontSize: { xs: "1.5rem", sm: "2.125rem" }, lineHeight: 1.2 }}
+          >
             {t("profile.title")}
           </Typography>
           <SaveIndicator />

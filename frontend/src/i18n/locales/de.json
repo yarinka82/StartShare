@@ -363,6 +363,7 @@
     },
     "feed": {
       "new": "Neu",
+      "filters": "Filter",
       "newBadge": "Neu",
       "inDigest": "Im Digest dieser Woche",
       "resetFilters": "Filter zurücksetzen",

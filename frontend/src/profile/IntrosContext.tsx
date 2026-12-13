@@ -85,7 +85,7 @@ export function IntrosProvider({ children }: { children: ReactNode }) {
         autoHideDuration={4000}
         onClose={() => setToast(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        sx={{ bottom: { xs: FOOTER_HEIGHT + 8, sm: FOOTER_HEIGHT + 24 } }}
+        sx={{ bottom: { xs: "calc(8px + env(safe-area-inset-bottom))", sm: FOOTER_HEIGHT + 24 } }}
       >
         <Alert severity={toast?.severity ?? "success"} variant="filled" onClose={() => setToast(null)}>
           {toast?.message}
