@@ -135,6 +135,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # --- Sessions / CSRF (SPA on the same origin via Vite proxy / reverse proxy) -
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True            # дефолт
+SESSION_COOKIE_AGE = 60 * 60 * 8          # 8 часов;
+SESSION_SAVE_EVERY_REQUEST = True
 CSRF_COOKIE_SECURE = not DEBUG
 # The CSRF cookie must stay readable by the SPA (it sends it back as X-CSRFToken): do NOT make it HttpOnly.
 CSRF_TRUSTED_ORIGINS = [

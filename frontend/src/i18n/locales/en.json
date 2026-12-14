@@ -118,6 +118,7 @@
   },
   "login": {
     "title": "Log in",
+    "idleLogout": "Your session ended due to inactivity. Please log in again.",
     "submit": "Log in",
     "forgot": "Forgot password?",
     "subtitle": "Sign in to your account",
