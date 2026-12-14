@@ -28,6 +28,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ParsedError | null>(null);
   const [resent, setResent] = useState(false);
+  const [idle, setIdle] = useState(() => sessionStorage.getItem("logoutReason") === "idle");
   const [resendBusy, setResendBusy] = useState(false);
   const { remaining: cooldown, start: startCooldown } = useCooldown(RESEND_COOLDOWN);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -48,8 +49,7 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
-    if (state?.email) passwordRef.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    sessionStorage.removeItem("logoutReason");
   }, []);
 
   async function submit(e: FormEvent) {
@@ -100,6 +100,12 @@ export default function LoginPage() {
       <TestNoticeDialog />
       <form onSubmit={submit} noValidate>
         <Stack spacing={2}>
+          {idle && !err && (
+            <Alert severity="info" onClose={() => setIdle(false)}>
+              {t("login.idleLogout", "Сесію завершено через тривалу відсутність активності. Увійдіть знову.")}
+            </Alert>
+          )}
+
           {justVerified && !err && (
             <Alert severity="success">
               {t("login.emailVerified", "E-mail підтверджено. Тепер можна увійти.")}

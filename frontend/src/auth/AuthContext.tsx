@@ -2,6 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { api } from "../api/client";
 import type { User } from "../api/types";
+import {useIdleLogout} from "./useIdleLogout";
+
+
+const IDLE_MS = 30 * 60 * 1000;
+const IDLE_MS_STAFF = 15 * 60 * 1000;
+
 
 interface AuthState {
   user: User | null;
@@ -36,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      localStorage.removeItem("lastActivity");
       setUser(null);
     }
   }, []);
@@ -56,6 +63,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     return () => ch.close();
   }, [refresh]);
+
+    useIdleLogout(
+    !!user,
+    user?.role === "staff" ? IDLE_MS_STAFF : IDLE_MS,
+    () => {
+      sessionStorage.setItem("logoutReason", "idle");
+      void logout();
+    },
+  );
 
   const value = useMemo(
     () => ({ user, loading, login, logout, refresh }),

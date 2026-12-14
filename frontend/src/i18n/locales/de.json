@@ -118,6 +118,7 @@
   },
   "login": {
     "title": "Anmelden",
+    "idleLogout": "Ihre Sitzung wurde wegen Inaktivität beendet. Bitte melden Sie sich erneut an.",
     "submit": "Anmelden",
     "subtitle": "Melden Sie sich in Ihrem Konto an",
     "forgot": "Passwort vergessen?",
